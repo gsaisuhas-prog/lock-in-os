@@ -1,0 +1,193 @@
+import * as SecureStore from 'expo-secure-store';
+import { parse } from 'node-html-parser';
+import { TimetableSlot, VtopCaptchaSession } from '../types';
+
+const VTOP_BASE = 'https://vtop.vit.ac.in';
+const KEY_USER = 'lockin_vtop_regno';
+const KEY_PASS = 'lockin_vtop_password';
+
+export async function saveVtopCredentials(regNo: string, password: string): Promise<void> {
+  await SecureStore.setItemAsync(KEY_USER, regNo.trim().toUpperCase());
+  await SecureStore.setItemAsync(KEY_PASS, password);
+}
+
+export async function loadVtopCredentials(): Promise<{ regNo: string; password: string } | null> {
+  const regNo = await SecureStore.getItemAsync(KEY_USER);
+  const password = await SecureStore.getItemAsync(KEY_PASS);
+  if (!regNo || !password) return null;
+  return { regNo, password };
+}
+
+export async function clearVtopCredentials(): Promise<void> {
+  await SecureStore.deleteItemAsync(KEY_USER);
+  await SecureStore.deleteItemAsync(KEY_PASS);
+}
+
+function extractJsessionId(headers: Headers): string {
+  const rawCookie = headers.get('set-cookie') ?? '';
+  const match = rawCookie.match(/JSESSIONID=([^;]+)/i);
+  return match ? match[1] : '';
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let result = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i];
+    const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    const triple = (a << 16) | (b << 8) | c;
+    result += chars[(triple >> 18) & 63];
+    result += chars[(triple >> 12) & 63];
+    result += i + 1 < bytes.length ? chars[(triple >> 6) & 63] : '=';
+    result += i + 2 < bytes.length ? chars[triple & 63] : '=';
+  }
+  return result;
+}
+
+export async function initVtopCaptchaSession(): Promise<VtopCaptchaSession> {
+  const loginPageRes = await fetch(`${VTOP_BASE}/vtop/login`, {
+    method: 'GET',
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36',
+    },
+  });
+
+  if (!loginPageRes.ok) {
+    throw new Error(`VTOP returned HTTP ${loginPageRes.status}`);
+  }
+
+  const html = await loginPageRes.text();
+  const root = parse(html);
+  const csrfInput = root.querySelector('input[name="_csrf"]');
+  const csrfToken = csrfInput?.getAttribute('value') ?? '';
+  const jsessionId = extractJsessionId(loginPageRes.headers);
+
+  // Extract inline base64 captcha or fetch captcha endpoint
+  const captchaImg = root.querySelector('#captchaBlock img, img[alt*="captcha" i], img[src*="captcha" i]');
+  const inlineSrc = captchaImg?.getAttribute('src') ?? '';
+  if (inlineSrc.startsWith('data:image')) {
+    return { jsessionId, csrfToken, captchaBase64: inlineSrc };
+  }
+
+  const captchaRes = await fetch(`${VTOP_BASE}/vtop/get/new/captcha`, {
+    method: 'GET',
+    headers: {
+      Cookie: jsessionId ? `JSESSIONID=${jsessionId}` : '',
+    },
+  });
+
+  if (!captchaRes.ok) {
+    throw new Error('Could not fetch VTOP CAPTCHA image.');
+  }
+
+  const buf = await captchaRes.arrayBuffer();
+  const b64 = arrayBufferToBase64(buf);
+  return {
+    jsessionId,
+    csrfToken,
+    captchaBase64: `data:image/png;base64,${b64}`,
+  };
+}
+
+export async function loginAndFetchVtopTimetable(params: {
+  regNo: string;
+  password: string;
+  captchaText: string;
+  session: VtopCaptchaSession;
+  semesterSubId?: string;
+}): Promise<TimetableSlot[]> {
+  const { regNo, password, captchaText, session, semesterSubId = 'VL20252605' } = params;
+  const cookieHeader = session.jsessionId ? `JSESSIONID=${session.jsessionId}` : '';
+
+  const form = new URLSearchParams({
+    _csrf: session.csrfToken,
+    username: regNo.trim().toUpperCase(),
+    password,
+    captchaStr: captchaText.trim(),
+  });
+
+  const authRes = await fetch(`${VTOP_BASE}/vtop/login`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Cookie: cookieHeader,
+    },
+    body: form.toString(),
+  });
+
+  const authHtml = await authRes.text();
+  if (authHtml.toLowerCase().includes('invalid captcha') || authHtml.toLowerCase().includes('invalid username')) {
+    throw new Error('VTOP rejected login: invalid credentials or CAPTCHA.');
+  }
+
+  const nextCookie = extractJsessionId(authRes.headers) || session.jsessionId;
+  const ttBody = new URLSearchParams({
+    _csrf: session.csrfToken,
+    authorizedID: regNo.trim().toUpperCase(),
+    semesterSubId,
+  });
+
+  const ttRes = await fetch(`${VTOP_BASE}/vtop/processViewTimeTable`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Cookie: nextCookie ? `JSESSIONID=${nextCookie}` : '',
+    },
+    body: ttBody.toString(),
+  });
+
+  if (!ttRes.ok) {
+    throw new Error(`Timetable fetch failed (HTTP ${ttRes.status})`);
+  }
+
+  const ttHtml = await ttRes.text();
+  const slots = parseVtopTimetableHtml(ttHtml);
+  if (slots.length === 0) {
+    throw new Error('Connected to VTOP, but no timetable rows were parsed for this semester.');
+  }
+  return slots;
+}
+
+export function parseVtopTimetableHtml(html: string): TimetableSlot[] {
+  const root = parse(html);
+  const rows = root.querySelectorAll('table tr');
+  const slots: TimetableSlot[] = [];
+  const validDays: TimetableSlot['day'][] = ['MON', 'TUE', 'WED', 'THU', 'FRI'];
+
+  rows.forEach((row, idx) => {
+    const cells = row.querySelectorAll('td').map((td) => td.text.replace(/\s+/g, ' ').trim());
+    if (cells.length < 5) return;
+
+    const courseField = cells.find((c) => /^[A-Z]{4}\d{3}[A-Z]?/.test(c));
+    if (!courseField) return;
+
+    const codeMatch = courseField.match(/^([A-Z]{4}\d{3}[A-Z]?)/);
+    const courseCode = codeMatch ? codeMatch[1] : `COURSE${idx}`;
+    const courseTitle = courseField.replace(courseCode, '').replace(/^[\s-]+/, '').trim() || courseCode;
+    const slotCode = cells.find((c) => /^[A-G][12]|^L\d+/.test(c)) ?? 'A1';
+    const venue = cells.find((c) => /(SJT|TT|PRP|SMV|CDMM|GDN|MB)-?\w+/i.test(c)) ?? 'SJT';
+    const isLab = courseCode.endsWith('P') || slotCode.startsWith('L');
+
+    // Infer weekday from row text if present, else distribute cleanly
+    const dayCell = cells.find((c) => validDays.includes(c.slice(0, 3).toUpperCase() as TimetableSlot['day']));
+    const day = dayCell
+      ? (dayCell.slice(0, 3).toUpperCase() as TimetableSlot['day'])
+      : validDays[idx % validDays.length];
+
+    slots.push({
+      id: `vtop-${idx}-${courseCode}`,
+      day,
+      courseCode,
+      courseTitle,
+      slotCode,
+      venue,
+      startTime: isLab ? '14:00' : '09:00',
+      endTime: isLab ? '15:40' : '09:50',
+      type: isLab ? 'LAB' : 'THEORY',
+    });
+  });
+
+  return slots;
+}
