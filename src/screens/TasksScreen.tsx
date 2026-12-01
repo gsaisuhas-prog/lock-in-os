@@ -26,7 +26,7 @@ interface TasksScreenProps {
   onOpenDemo: (exercise: ExerciseItem) => void;
   onOpenRunTracker: (exercise: ExerciseItem) => void;
   onToggleRevision: (revisionId: string) => void;
-  onLaunchLockIn: (courseCode?: string) => void;
+  onLaunchLockIn: (courseCode?: string, minutes?: number) => void;
   onAddSimulatedSteps: () => void;
 }
 
@@ -170,7 +170,10 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
 
       {/* Night Revision Checklist */}
       <View style={[styles.card, { borderColor: cardBorder }]}>
-        <Text style={styles.cardHeader}>NIGHT REVISION CHECKLIST ({todayKey})</Text>
+        <View style={styles.pedHeader}>
+          <Text style={styles.cardHeader}>NIGHT REVISION ({todayKey})</Text>
+          <Text style={styles.revWindowBadge}>21:15 – 22:30 WINDOW</Text>
+        </View>
         {revisions.map((rev) => (
           <View key={rev.id} style={styles.revRow}>
             <TouchableOpacity
@@ -187,18 +190,18 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
               )}
               <View style={{ flex: 1 }}>
                 <Text style={[styles.revCode, rev.completed && styles.exNameDone]}>
-                  {rev.courseCode} • {rev.estimatedMinutes}m
+                  {rev.courseCode} • {rev.estimatedMinutes} min timer
                 </Text>
                 <Text style={styles.revPrompt}>{rev.prompt}</Text>
               </View>
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={() => onLaunchLockIn(rev.courseCode)}
+              onPress={() => onLaunchLockIn(rev.courseCode, rev.estimatedMinutes)}
               style={styles.miniLockBtn}
             >
               <Timer size={12} color={COLORS.cyberCyan} />
-              <Text style={styles.miniLockText}>LOCK IN</Text>
+              <Text style={styles.miniLockText}>{rev.estimatedMinutes}M</Text>
             </TouchableOpacity>
           </View>
         ))}
@@ -472,6 +475,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   miniLockText: {
+    color: COLORS.cyberCyan,
+    fontFamily: FONTS.mono,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  revWindowBadge: {
     color: COLORS.cyberCyan,
     fontFamily: FONTS.mono,
     fontSize: 10,

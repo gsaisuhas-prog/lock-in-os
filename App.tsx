@@ -65,6 +65,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('TASKS');
   const [recalibrating, setRecalibrating] = useState(false);
   const [lockInSubject, setLockInSubject] = useState<string | null>(null);
+  const [lockInMinutes, setLockInMinutes] = useState<number | null>(null);
   const [demoExercise, setDemoExercise] = useState<ExerciseItem | null>(null);
   const [runExercise, setRunExercise] = useState<ExerciseItem | null>(null);
   const [gmailModalOpen, setGmailModalOpen] = useState(false);
@@ -405,8 +406,9 @@ export default function App() {
                   onOpenDemo={(ex) => setDemoExercise(ex)}
                   onOpenRunTracker={(ex) => setRunExercise(ex)}
                   onToggleRevision={handleToggleRevision}
-                  onLaunchLockIn={(subject) => {
+                  onLaunchLockIn={(subject, minutes) => {
                     setLockInSubject(subject ?? null);
+                    setLockInMinutes(minutes ?? null);
                     setActiveTab('LOCK-IN');
                   }}
                   onAddSimulatedSteps={() =>
@@ -476,6 +478,7 @@ export default function App() {
                 <LockInScreen
                   profile={profile}
                   initialSubject={lockInSubject}
+                  initialMinutes={lockInMinutes}
                   onCompleteSession={handleCompleteLockIn}
                 />
               )}

@@ -23,17 +23,26 @@ import {
 } from 'lucide-react-native';
 import { COLORS, FONTS, RADII } from '../theme';
 import { UserProfile } from '../types';
+import { generateNightRevision, getTodayDayKey } from '../data/vitData';
 
 interface LockInScreenProps {
   profile: UserProfile;
   initialSubject?: string | null;
+  initialMinutes?: number | null;
   onCompleteSession: (minutes: number, subject: string) => void;
 }
 
-const PRESETS = [
+const DEEP_PRESETS = [
   { label: '25m Pomodoro', minutes: 25 },
   { label: '50m Deep Sprint', minutes: 50 },
   { label: '90m Ultradian', minutes: 90 },
+];
+
+const REVISION_PRESETS = [
+  { label: '15m Quick Review', minutes: 15 },
+  { label: '20m Class Recap', minutes: 20 },
+  { label: '30m Lab Cleanup', minutes: 30 },
+  { label: '45m Deep Revision', minutes: 45 },
 ];
 
 const FLOW_TRIGGERS = [
@@ -46,6 +55,7 @@ const FLOW_TRIGGERS = [
 export const LockInScreen: React.FC<LockInScreenProps> = ({
   profile,
   initialSubject,
+  initialMinutes,
   onCompleteSession,
 }) => {
   const subjects = useMemo(() => {
@@ -53,11 +63,19 @@ export const LockInScreen: React.FC<LockInScreenProps> = ({
     return unique.length > 0 ? unique : ['BCSE202L', 'BMAT202L', 'PLACEMENT-DSA'];
   }, [profile.timetable]);
 
+  const todayRevisions = useMemo(
+    () => generateNightRevision(profile, getTodayDayKey()),
+    [profile]
+  );
+
+  const [mode, setMode] = useState<'DEEP' | 'REVISION'>(
+    initialMinutes ? 'REVISION' : 'DEEP'
+  );
   const [selectedSubject, setSelectedSubject] = useState(
     initialSubject || subjects[0]
   );
-  const [presetMinutes, setPresetMinutes] = useState(25);
-  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
+  const [presetMinutes, setPresetMinutes] = useState(initialMinutes || 25);
+  const [secondsLeft, setSecondsLeft] = useState((initialMinutes || 25) * 60);
   const [running, setRunning] = useState(false);
   const [tunnelMode, setTunnelMode] = useState(false);
   const [ambientOn, setAmbientOn] = useState(false);
@@ -65,7 +83,13 @@ export const LockInScreen: React.FC<LockInScreenProps> = ({
 
   useEffect(() => {
     if (initialSubject) setSelectedSubject(initialSubject);
-  }, [initialSubject]);
+    if (initialMinutes) {
+      setMode('REVISION');
+      setRunning(false);
+      setPresetMinutes(initialMinutes);
+      setSecondsLeft(initialMinutes * 60);
+    }
+  }, [initialSubject, initialMinutes]);
 
   useEffect(() => {
     if (!running) return;
@@ -173,8 +197,35 @@ export const LockInScreen: React.FC<LockInScreenProps> = ({
 
       {/* Countdown Ring Card */}
       <View style={[styles.card, { borderColor: cardBorder, alignItems: 'center' }]}>
+        <View style={styles.modeSwitch}>
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.selectionAsync();
+              setMode('DEEP');
+              selectPreset(25);
+            }}
+            style={[styles.modeBtn, mode === 'DEEP' && styles.modeBtnActive]}
+          >
+            <Text style={[styles.modeText, mode === 'DEEP' && styles.modeTextActive]}>
+              DEEP LOCK-IN
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.selectionAsync();
+              setMode('REVISION');
+              selectPreset(20);
+            }}
+            style={[styles.modeBtn, mode === 'REVISION' && styles.modeBtnActive]}
+          >
+            <Text style={[styles.modeText, mode === 'REVISION' && styles.modeTextActive]}>
+              REVISION TIMER
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.presetRow}>
-          {PRESETS.map((p) => (
+          {(mode === 'REVISION' ? REVISION_PRESETS : DEEP_PRESETS).map((p) => (
             <TouchableOpacity
               key={p.minutes}
               onPress={() => selectPreset(p.minutes)}
@@ -246,6 +297,34 @@ export const LockInScreen: React.FC<LockInScreenProps> = ({
           </Text>
         )}
       </View>
+
+      {/* Today's Night Revision Queue */}
+      {mode === 'REVISION' && (
+        <View style={[styles.card, { borderColor: COLORS.cyberCyan }]}>
+          <Text style={styles.cardHeader}>NIGHT REVISION QUEUE (21:15 – 22:30)</Text>
+          {todayRevisions.map((rev) => (
+            <TouchableOpacity
+              key={rev.id}
+              onPress={() => {
+                Haptics.selectionAsync();
+                setSelectedSubject(rev.courseCode);
+                selectPreset(rev.estimatedMinutes);
+              }}
+              style={styles.triggerRow}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.triggerText}>
+                  {rev.courseCode} • {rev.estimatedMinutes} min
+                </Text>
+                <Text style={{ color: COLORS.textSecondary, fontSize: 11 }}>
+                  {rev.prompt}
+                </Text>
+              </View>
+              <Text style={styles.loadRevText}>LOAD</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
 
       {/* VIT Subject Selector */}
       <View style={[styles.card, { borderColor: cardBorder }]}>
@@ -527,5 +606,38 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.mono,
     fontSize: 12,
     fontWeight: '700',
+  },
+  modeSwitch: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.elevated,
+    borderRadius: RADII.pill,
+    padding: 4,
+    width: '100%',
+    gap: 4,
+  },
+  modeBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: RADII.pill,
+    alignItems: 'center',
+  },
+  modeBtnActive: {
+    backgroundColor: COLORS.cyberCyan,
+  },
+  modeText: {
+    color: COLORS.textSecondary,
+    fontFamily: FONTS.mono,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  modeTextActive: {
+    color: COLORS.void,
+    fontWeight: '800',
+  },
+  loadRevText: {
+    color: COLORS.cyberCyan,
+    fontFamily: FONTS.mono,
+    fontSize: 11,
+    fontWeight: '800',
   },
 });
