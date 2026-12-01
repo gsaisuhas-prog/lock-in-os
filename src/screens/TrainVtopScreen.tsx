@@ -9,7 +9,16 @@ import {
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { MapPin, Play, RefreshCw, ShieldCheck, Sliders } from 'lucide-react-native';
+import {
+  CheckCircle2,
+  Circle,
+  MapPin,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  Sliders,
+  Sparkles,
+} from 'lucide-react-native';
 import { COLORS, FONTS, RADII } from '../theme';
 import {
   ExerciseItem,
@@ -29,6 +38,7 @@ import { HologramPhysiqueViewer } from '../components/HologramPhysiqueViewer';
 interface TrainVtopScreenProps {
   profile: UserProfile;
   onEditSetup: () => void;
+  onToggleExercise: (exercise: ExerciseItem) => void;
   onOpenDemo: (exercise: ExerciseItem) => void;
   onOpenRunTracker: (exercise: ExerciseItem) => void;
   onApplySyncedTimetable: (slots: TimetableSlot[]) => void;
@@ -37,6 +47,7 @@ interface TrainVtopScreenProps {
 export const TrainVtopScreen: React.FC<TrainVtopScreenProps> = ({
   profile,
   onEditSetup,
+  onToggleExercise,
   onOpenDemo,
   onOpenRunTracker,
   onApplySyncedTimetable,
@@ -118,7 +129,10 @@ export const TrainVtopScreen: React.FC<TrainVtopScreenProps> = ({
       {/* Biometric & Training Summary */}
       <View style={[styles.card, { borderColor: cardBorder }]}>
         <View style={styles.rowBetween}>
-          <Text style={styles.cardHeader}>AUTO-ASSIGNED TRAINING PROFILE</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Sparkles size={15} color={COLORS.cyberCyan} />
+            <Text style={styles.cardHeader}>TODAY'S TRAINING</Text>
+          </View>
           <TouchableOpacity onPress={onEditSetup} style={styles.editBtn}>
             <Sliders size={12} color={COLORS.cyberCyan} />
             <Text style={styles.editText}>EDIT SETUP</Text>
@@ -140,32 +154,67 @@ export const TrainVtopScreen: React.FC<TrainVtopScreenProps> = ({
           {workout.title} • {workout.scheduledWindow}
         </Text>
 
-        {workout.exercises.map((ex) => (
-          <View key={ex.id} style={styles.exRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.exName}>{ex.name}</Text>
-              <Text style={styles.exSub}>
-                {ex.setsReps} • +{ex.xp} XP
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => onOpenDemo(ex)}
-              style={styles.miniBtn}
+        {workout.exercises.map((ex) => {
+          const done = profile.completedExerciseIdsToday.includes(ex.id);
+          return (
+            <View
+              key={ex.id}
+              style={[
+                styles.exRow,
+                done && { borderColor: COLORS.success, borderWidth: 1 },
+              ]}
             >
-              <Play size={11} color={COLORS.cyberCyan} />
-              <Text style={styles.miniBtnText}>Demo</Text>
-            </TouchableOpacity>
-            {ex.isRun && (
               <TouchableOpacity
-                onPress={() => onOpenRunTracker(ex)}
-                style={[styles.miniBtn, { borderColor: COLORS.cyberCyan }]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  onToggleExercise(ex);
+                }}
+                style={{ paddingRight: 4 }}
               >
-                <MapPin size={11} color={COLORS.cyberCyan} />
-                <Text style={styles.miniBtnText}>GPS</Text>
+                {done ? (
+                  <CheckCircle2 size={22} color={COLORS.success} />
+                ) : (
+                  <Circle size={22} color={COLORS.textMuted} />
+                )}
               </TouchableOpacity>
-            )}
-          </View>
-        ))}
+              <TouchableOpacity
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  onToggleExercise(ex);
+                }}
+                style={{ flex: 1 }}
+              >
+                <Text
+                  style={[
+                    styles.exName,
+                    done && { textDecorationLine: 'line-through', color: COLORS.textMuted },
+                  ]}
+                >
+                  {ex.name}
+                </Text>
+                <Text style={styles.exSub}>
+                  {ex.setsReps} • +{ex.xp} XP
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => onOpenDemo(ex)}
+                style={styles.miniBtn}
+              >
+                <Play size={11} color={COLORS.cyberCyan} />
+                <Text style={styles.miniBtnText}>Demo</Text>
+              </TouchableOpacity>
+              {ex.isRun && (
+                <TouchableOpacity
+                  onPress={() => onOpenRunTracker(ex)}
+                  style={[styles.miniBtn, { borderColor: COLORS.cyberCyan }]}
+                >
+                  <MapPin size={11} color={COLORS.cyberCyan} />
+                  <Text style={styles.miniBtnText}>GPS</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          );
+        })}
       </View>
 
       {/* Direct On-Device VTOP Sync */}

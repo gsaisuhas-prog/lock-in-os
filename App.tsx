@@ -484,6 +484,7 @@ export default function App() {
                 <TrainVtopScreen
                   profile={profile}
                   onEditSetup={() => setRecalibrating(true)}
+                  onToggleExercise={handleToggleExercise}
                   onOpenDemo={(ex) => setDemoExercise(ex)}
                   onOpenRunTracker={(ex) => setRunExercise(ex)}
                   onApplySyncedTimetable={(slots) =>

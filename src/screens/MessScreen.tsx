@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
-import { CheckCircle2, RefreshCw, Utensils, Wallet } from 'lucide-react-native';
+import { ArrowDownLeft, CheckCircle2, RefreshCw, Utensils } from 'lucide-react-native';
 import { COLORS, FONTS, RADII } from '../theme';
 import { DayKey, TreatOption, UserProfile } from '../types';
 import {
@@ -26,6 +27,7 @@ export const MessScreen: React.FC<MessScreenProps> = ({
   onResetWeekWallet,
 }) => {
   const [selectedDay, setSelectedDay] = useState<DayKey>(getTodayDayKey());
+  const [showWithdraw, setShowWithdraw] = useState(false);
   const cardBorder = profile.alterEgo.awakened ? COLORS.awakenedBorder : COLORS.border;
 
   const menu = useMemo(
@@ -40,83 +42,114 @@ export const MessScreen: React.FC<MessScreenProps> = ({
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
-      {/* Weekly Food Treat Point Wallet */}
+      {/* Sleek Wallet Card with Graphic & Withdraw Button */}
       <View style={[styles.walletCard, { borderColor: cardBorder }]}>
-        <View style={styles.walletTop}>
-          <View style={styles.rowTitle}>
-            <Wallet size={17} color={COLORS.cyberCyan} />
-            <Text style={styles.cardHeader}>WEEKLY FOOD TREAT WALLET</Text>
+        <Svg
+          width="100%"
+          height={150}
+          viewBox="0 0 360 150"
+          preserveAspectRatio="none"
+          style={StyleSheet.absoluteFill}
+        >
+          <Defs>
+            <LinearGradient id="walletBg" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#121624" />
+              <Stop offset="0.6" stopColor="#14233C" />
+              <Stop offset="1" stopColor="#0A2A3B" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="360" height="150" rx="20" fill="url(#walletBg)" />
+          <Circle cx="315" cy="25" r="55" fill="#00E5FF" opacity="0.10" />
+          <Circle cx="340" cy="125" r="40" fill="#007AFF" opacity="0.14" />
+          {/* Card chip graphic */}
+          <Rect x="22" y="22" width="32" height="22" rx="5" fill="#00E5FF" opacity="0.25" stroke="#00E5FF" strokeWidth="1" />
+        </Svg>
+
+        <View style={styles.walletInner}>
+          <View style={styles.walletTop}>
+            <Text style={styles.walletBrand}>FOOD TREAT WALLET</Text>
+            <TouchableOpacity onPress={onResetWeekWallet} style={styles.resetBtn}>
+              <RefreshCw size={12} color={COLORS.textSecondary} />
+              <Text style={styles.resetText}>Reset</Text>
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity onPress={onResetWeekWallet} style={styles.resetBtn}>
-            <RefreshCw size={12} color={COLORS.textSecondary} />
-            <Text style={styles.resetText}>WEEKLY RESET</Text>
-          </TouchableOpacity>
-        </View>
 
-        <View style={styles.balanceRow}>
-          <Text style={styles.balanceVal}>{profile.walletPoints}</Text>
-          <Text style={styles.balanceUnit}>PTS AVAILABLE</Text>
-        </View>
-        <Text style={styles.walletSub}>
-          Starts at 150 base PTS/week. Regular VIT mess meals are 0 PTS (Free) — log a clean mess meal for +10 PTS, workouts +40, Lock-In +25, 8.5k steps +20.
-        </Text>
-
-        <Text style={styles.subHeader}>SPEND AT FOODYS / DC / NIGHT CANTEEN</Text>
-        <View style={styles.treatsGrid}>
-          {TREAT_OPTIONS.map((t) => {
-            const affordable = profile.walletPoints >= t.cost;
-            return (
-              <TouchableOpacity
-                key={t.id}
-                disabled={!affordable}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  onRedeemTreat(t);
-                }}
-                style={[
-                  styles.treatCard,
-                  !affordable && { opacity: 0.45 },
-                ]}
-              >
-                <View style={styles.treatTop}>
-                  <Text style={styles.treatOutlet}>{t.outlet}</Text>
-                  <Text style={styles.treatCost}>-{t.cost} PTS</Text>
-                </View>
-                <Text style={styles.treatName}>{t.name}</Text>
-                <Text style={styles.treatNote}>{t.note}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {profile.walletTransactions.length > 0 && (
-          <View style={styles.txBox}>
-            <Text style={styles.subHeader}>RECENT WALLET LOG</Text>
-            {profile.walletTransactions.slice(0, 5).map((tx) => (
-              <View key={tx.id} style={styles.txRow}>
-                <Text style={styles.txLabel} numberOfLines={1}>
-                  {tx.label}
-                </Text>
-                <Text
-                  style={[
-                    styles.txDelta,
-                    { color: tx.delta >= 0 ? COLORS.success : COLORS.warning },
-                  ]}
-                >
-                  {tx.delta >= 0 ? `+${tx.delta}` : tx.delta} PTS
-                </Text>
-              </View>
-            ))}
+          <View style={styles.balanceRow}>
+            <Text style={styles.balanceVal}>{profile.walletPoints}</Text>
+            <Text style={styles.balanceUnit}>PTS</Text>
           </View>
-        )}
+
+          <View style={styles.walletBottom}>
+            <Text style={styles.walletHint}>
+              Mess = Free • Clean Log +10 • Workout +40
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.selectionAsync();
+                setShowWithdraw((s) => !s);
+              }}
+              style={styles.withdrawBtn}
+            >
+              <ArrowDownLeft size={14} color={COLORS.void} />
+              <Text style={styles.withdrawText}>
+                {showWithdraw ? 'Hide' : 'Withdraw'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </View>
 
-      {/* MessIT Menu & Timings */}
+      {/* Withdraw Treats Drawer */}
+      {showWithdraw && (
+        <View style={[styles.card, { borderColor: COLORS.cyberCyan }]}>
+          <Text style={styles.cardHeader}>WITHDRAW FOR CAMPUS TREATS</Text>
+          <View style={styles.treatsGrid}>
+            {TREAT_OPTIONS.map((t) => {
+              const affordable = profile.walletPoints >= t.cost;
+              return (
+                <TouchableOpacity
+                  key={t.id}
+                  disabled={!affordable}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    onRedeemTreat(t);
+                  }}
+                  style={[styles.treatCard, !affordable && { opacity: 0.45 }]}
+                >
+                  <View style={styles.treatTop}>
+                    <Text style={styles.treatOutlet}>{t.outlet}</Text>
+                    <Text style={styles.treatCost}>-{t.cost} PTS</Text>
+                  </View>
+                  <Text style={styles.treatName}>{t.name}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {profile.walletTransactions.slice(0, 3).map((tx) => (
+            <View key={tx.id} style={styles.txRow}>
+              <Text style={styles.txLabel} numberOfLines={1}>
+                {tx.label}
+              </Text>
+              <Text
+                style={[
+                  styles.txDelta,
+                  { color: tx.delta >= 0 ? COLORS.success : COLORS.warning },
+                ]}
+              >
+                {tx.delta >= 0 ? `+${tx.delta}` : tx.delta} PTS
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {/* Clean MessIT Menu */}
       <View style={[styles.card, { borderColor: cardBorder }]}>
         <View style={styles.rowTitle}>
           <Utensils size={16} color={COLORS.cyberCyan} />
           <Text style={styles.cardHeader}>
-            MESSIT MENU // {profile.hostelBlock} • {profile.messCategory.replace('_', '-')}
+            {profile.hostelBlock} MESS • {profile.messCategory.replace('_', '-')}
           </Text>
         </View>
 
@@ -128,10 +161,7 @@ export const MessScreen: React.FC<MessScreenProps> = ({
                 Haptics.selectionAsync();
                 setSelectedDay(d);
               }}
-              style={[
-                styles.dayChip,
-                selectedDay === d && styles.dayChipActive,
-              ]}
+              style={[styles.dayChip, selectedDay === d && styles.dayChipActive]}
             >
               <Text
                 style={[
@@ -146,50 +176,38 @@ export const MessScreen: React.FC<MessScreenProps> = ({
         </View>
 
         {menu.map((m) => {
-          const timing =
-            profile.hostelBlock === 'MH' ? m.timingMH : m.timingLH;
+          const timing = profile.hostelBlock === 'MH' ? m.timingMH : m.timingLH;
           const logged = profile.loggedMessSlotsToday.includes(m.slot);
           return (
             <View key={m.slot} style={styles.mealCard}>
               <View style={styles.mealTop}>
                 <View>
                   <Text style={styles.mealSlot}>{m.slot}</Text>
-                  <Text style={styles.mealTiming}>
-                    {profile.hostelBlock}: {timing} • 0 PTS (FREE)
-                  </Text>
+                  <Text style={styles.mealTiming}>{timing}</Text>
                 </View>
 
                 <TouchableOpacity
                   disabled={logged}
                   onPress={() => {
-                    Haptics.notificationAsync(
-                      Haptics.NotificationFeedbackType.Success
-                    );
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                     onLogMessMeal(m.slot);
                   }}
                   style={[styles.logBtn, logged && styles.logBtnDone]}
                 >
                   {logged && <CheckCircle2 size={12} color={COLORS.success} />}
                   <Text
-                    style={[
-                      styles.logBtnText,
-                      logged && { color: COLORS.success },
-                    ]}
+                    style={[styles.logBtnText, logged && { color: COLORS.success }]}
                   >
-                    {logged ? 'LOGGED +10' : 'LOG CLEAN +10 PTS'}
+                    {logged ? 'Logged' : 'Log +10 PTS'}
                   </Text>
                 </TouchableOpacity>
               </View>
 
               <Text style={styles.itemsText}>{m.items.join(' • ')}</Text>
 
-              <View style={styles.calloutPick}>
-                <Text style={styles.calloutLabel}>BEST PICK:</Text>
-                <Text style={styles.calloutVal}>{m.bestPick}</Text>
-              </View>
-              <View style={styles.calloutWatch}>
-                <Text style={styles.watchLabel}>WATCH OUT:</Text>
-                <Text style={styles.calloutVal}>{m.watchOut}</Text>
+              <View style={styles.pickPill}>
+                <Text style={styles.pickLabel}>Best: </Text>
+                <Text style={styles.pickVal}>{m.bestPick}</Text>
               </View>
             </View>
           );
@@ -200,147 +218,63 @@ export const MessScreen: React.FC<MessScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: COLORS.void,
-  },
-  content: {
-    paddingHorizontal: 14,
-    paddingBottom: 28,
-    gap: 12,
-  },
+  root: { flex: 1, backgroundColor: COLORS.void },
+  content: { paddingHorizontal: 14, paddingBottom: 28, gap: 12 },
   walletCard: {
-    backgroundColor: COLORS.surface,
     borderRadius: RADII.cardLg,
     borderWidth: 1,
-    padding: 16,
-    gap: 10,
+    overflow: 'hidden',
+    minHeight: 150,
+  },
+  walletInner: {
+    padding: 18,
+    justifyContent: 'space-between',
+    minHeight: 150,
   },
   walletTop: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  rowTitle: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    paddingLeft: 44,
   },
-  cardHeader: {
-    color: COLORS.textPrimary,
+  walletBrand: {
+    color: COLORS.textSecondary,
     fontFamily: FONTS.mono,
     fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    fontWeight: '700',
+    letterSpacing: 1,
   },
   resetBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: COLORS.elevated,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     borderRadius: RADII.pill,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
-  resetText: {
-    color: COLORS.textSecondary,
-    fontFamily: FONTS.mono,
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  balanceRow: {
+  resetText: { color: COLORS.textSecondary, fontSize: 11, fontWeight: '600' },
+  balanceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 8 },
+  balanceVal: { color: COLORS.textPrimary, fontSize: 38, fontWeight: '800' },
+  balanceUnit: { color: COLORS.cyberCyan, fontSize: 14, fontWeight: '700' },
+  walletBottom: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
-  },
-  balanceVal: {
-    color: COLORS.cyberCyan,
-    fontFamily: FONTS.mono,
-    fontSize: 34,
-    fontWeight: '800',
-  },
-  balanceUnit: {
-    color: COLORS.textSecondary,
-    fontFamily: FONTS.mono,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  walletSub: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  subHeader: {
-    color: COLORS.textMuted,
-    fontFamily: FONTS.mono,
-    fontSize: 10,
-    fontWeight: '700',
-    marginTop: 4,
-  },
-  treatsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  treatCard: {
-    width: '48.5%',
-    backgroundColor: COLORS.elevated,
-    borderRadius: RADII.input,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 10,
-    gap: 3,
-  },
-  treatTop: {
-    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  treatOutlet: {
-    color: COLORS.textMuted,
-    fontFamily: FONTS.mono,
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  treatCost: {
-    color: COLORS.cyberCyan,
-    fontFamily: FONTS.mono,
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  treatName: {
-    color: COLORS.textPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  treatNote: {
-    color: COLORS.textSecondary,
-    fontSize: 10,
-  },
-  txBox: {
-    backgroundColor: COLORS.void,
-    borderRadius: RADII.input,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 10,
-    gap: 6,
-  },
-  txRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    marginTop: 8,
     gap: 8,
   },
-  txLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    flex: 1,
+  walletHint: { color: COLORS.textSecondary, fontSize: 11, flex: 1 },
+  withdrawBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.cyberCyan,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
-  txDelta: {
-    fontFamily: FONTS.mono,
-    fontSize: 11,
-    fontWeight: '700',
-  },
+  withdrawText: { color: COLORS.void, fontSize: 12, fontWeight: '800' },
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: RADII.card,
@@ -348,57 +282,57 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
   },
-  dayRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  dayChip: {
-    flex: 1,
-    backgroundColor: COLORS.elevated,
-    borderRadius: RADII.pill,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingVertical: 7,
-    alignItems: 'center',
-  },
-  dayChipActive: {
-    backgroundColor: COLORS.cyberCyanSoft,
-    borderColor: COLORS.cyberCyan,
-  },
-  dayChipText: {
-    color: COLORS.textSecondary,
+  rowTitle: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  cardHeader: {
+    color: COLORS.textPrimary,
     fontFamily: FONTS.mono,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: 0.8,
   },
-  dayChipTextActive: {
-    color: COLORS.cyberCyan,
-  },
-  mealCard: {
+  treatsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  treatCard: {
+    width: '48.5%',
     backgroundColor: COLORS.elevated,
     borderRadius: RADII.input,
     borderWidth: 1,
     borderColor: COLORS.border,
+    padding: 10,
+    gap: 4,
+  },
+  treatTop: { flexDirection: 'row', justifyContent: 'space-between' },
+  treatOutlet: { color: COLORS.textMuted, fontSize: 10, fontWeight: '700' },
+  treatCost: { color: COLORS.cyberCyan, fontSize: 11, fontWeight: '800' },
+  treatName: { color: COLORS.textPrimary, fontSize: 13, fontWeight: '700' },
+  txRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  txLabel: { color: COLORS.textSecondary, fontSize: 11, flex: 1 },
+  txDelta: { fontFamily: FONTS.mono, fontSize: 11, fontWeight: '700' },
+  dayRow: { flexDirection: 'row', gap: 6 },
+  dayChip: {
+    flex: 1,
+    backgroundColor: COLORS.elevated,
+    borderRadius: RADII.pill,
+    paddingVertical: 7,
+    alignItems: 'center',
+  },
+  dayChipActive: { backgroundColor: COLORS.electricBlue },
+  dayChipText: { color: COLORS.textSecondary, fontSize: 11, fontWeight: '700' },
+  dayChipTextActive: { color: COLORS.textPrimary },
+  mealCard: {
+    backgroundColor: COLORS.elevated,
+    borderRadius: RADII.input,
     padding: 12,
     gap: 6,
   },
-  mealTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  mealSlot: {
-    color: COLORS.textPrimary,
-    fontFamily: FONTS.mono,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  mealTiming: {
-    color: COLORS.textMuted,
-    fontFamily: FONTS.mono,
-    fontSize: 10,
-  },
+  mealTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  mealSlot: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '700' },
+  mealTiming: { color: COLORS.textMuted, fontSize: 11 },
   logBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -407,50 +341,13 @@ const styles = StyleSheet.create({
     borderRadius: RADII.pill,
     borderWidth: 1,
     borderColor: COLORS.cyberCyan,
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 5,
   },
-  logBtnDone: {
-    borderColor: COLORS.success,
-    backgroundColor: COLORS.successSoft,
-  },
-  logBtnText: {
-    color: COLORS.cyberCyan,
-    fontFamily: FONTS.mono,
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  itemsText: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  calloutPick: {
-    flexDirection: 'row',
-    gap: 6,
-    flexWrap: 'wrap',
-    marginTop: 2,
-  },
-  calloutWatch: {
-    flexDirection: 'row',
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  calloutLabel: {
-    color: COLORS.success,
-    fontFamily: FONTS.mono,
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  watchLabel: {
-    color: COLORS.warning,
-    fontFamily: FONTS.mono,
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  calloutVal: {
-    color: COLORS.textPrimary,
-    fontSize: 11,
-    flex: 1,
-  },
+  logBtnDone: { borderColor: COLORS.success, backgroundColor: COLORS.successSoft },
+  logBtnText: { color: COLORS.cyberCyan, fontSize: 11, fontWeight: '700' },
+  itemsText: { color: COLORS.textSecondary, fontSize: 12, lineHeight: 17 },
+  pickPill: { flexDirection: 'row', flexWrap: 'wrap' },
+  pickLabel: { color: COLORS.success, fontSize: 11, fontWeight: '700' },
+  pickVal: { color: COLORS.textPrimary, fontSize: 11, flex: 1 },
 });
