@@ -109,6 +109,33 @@ export const TimetableScreen: React.FC<TimetableScreenProps> = ({
             );
           })}
         </View>
+
+        {profile.academicCalendar?.length > 0 && (
+          <View style={styles.calList}>
+            <Text style={styles.autoLabel}>ACADEMIC CALENDAR & HOLIDAYS</Text>
+            {profile.academicCalendar.slice(0, 5).map((ev) => (
+              <View key={ev.id} style={styles.calRow}>
+                <Text style={styles.calDate}>{ev.date}</Text>
+                <Text style={styles.calTitle} numberOfLines={1}>
+                  {ev.title}
+                </Text>
+                <Text
+                  style={[
+                    styles.calTag,
+                    {
+                      color:
+                        ev.type === 'HOLIDAY'
+                          ? COLORS.warning
+                          : COLORS.cyberCyan,
+                    },
+                  ]}
+                >
+                  {ev.dayOrder ?? ev.type}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
 
       {/* 6-Day Weekly Grid (MON-SAT) */}
@@ -476,6 +503,36 @@ const styles = StyleSheet.create({
     color: COLORS.void,
     fontFamily: FONTS.mono,
     fontSize: 12,
+    fontWeight: '800',
+  },
+  calList: {
+    gap: 6,
+    marginTop: 4,
+  },
+  calRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.elevated,
+    borderRadius: RADII.input,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  calDate: {
+    color: COLORS.cyberCyan,
+    fontFamily: FONTS.mono,
+    fontSize: 10,
+    fontWeight: '700',
+    width: 78,
+  },
+  calTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 11,
+    flex: 1,
+  },
+  calTag: {
+    fontFamily: FONTS.mono,
+    fontSize: 10,
     fontWeight: '800',
   },
 });

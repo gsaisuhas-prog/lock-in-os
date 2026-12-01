@@ -1,6 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
 import { parse } from 'node-html-parser';
-import { TimetableSlot, VtopCaptchaSession } from '../types';
+import {
+  AcademicCalendarEvent,
+  SaturdayDayOrder,
+  TimetableSlot,
+  VtopCaptchaSession,
+} from '../types';
 
 const VTOP_BASE = 'https://vtop.vit.ac.in';
 const KEY_USER = 'lockin_vtop_regno';
@@ -91,13 +96,19 @@ export async function initVtopCaptchaSession(): Promise<VtopCaptchaSession> {
   };
 }
 
-export async function loginAndFetchVtopTimetable(params: {
+export interface VtopSyncResult {
+  timetable: TimetableSlot[];
+  academicCalendar: AcademicCalendarEvent[];
+  detectedSaturdayOrder: SaturdayDayOrder;
+}
+
+export async function loginAndSyncVtopAcademicData(params: {
   regNo: string;
   password: string;
   captchaText: string;
   session: VtopCaptchaSession;
   semesterSubId?: string;
-}): Promise<TimetableSlot[]> {
+}): Promise<VtopSyncResult> {
   const { regNo, password, captchaText, session, semesterSubId = 'VL20252605' } = params;
   const cookieHeader = session.jsessionId ? `JSESSIONID=${session.jsessionId}` : '';
 
@@ -123,6 +134,12 @@ export async function loginAndFetchVtopTimetable(params: {
   }
 
   const nextCookie = extractJsessionId(authRes.headers) || session.jsessionId;
+  const sharedHeaders = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    Cookie: nextCookie ? `JSESSIONID=${nextCookie}` : '',
+  };
+
+  // 1. Fetch Timetable
   const ttBody = new URLSearchParams({
     _csrf: session.csrfToken,
     authorizedID: regNo.trim().toUpperCase(),
@@ -131,23 +148,97 @@ export async function loginAndFetchVtopTimetable(params: {
 
   const ttRes = await fetch(`${VTOP_BASE}/vtop/processViewTimeTable`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Cookie: nextCookie ? `JSESSIONID=${nextCookie}` : '',
-    },
+    headers: sharedHeaders,
     body: ttBody.toString(),
   });
 
-  if (!ttRes.ok) {
-    throw new Error(`Timetable fetch failed (HTTP ${ttRes.status})`);
+  const ttHtml = ttRes.ok ? await ttRes.text() : '';
+  const timetable = ttHtml ? parseVtopTimetableHtml(ttHtml) : [];
+
+  // 2. Fetch Academic Calendar (Holidays + Saturday Day Orders)
+  const calBody = new URLSearchParams({
+    _csrf: session.csrfToken,
+    authorizedID: regNo.trim().toUpperCase(),
+    semSubId: semesterSubId,
+  });
+
+  let academicCalendar: AcademicCalendarEvent[] = [];
+  try {
+    const calRes = await fetch(`${VTOP_BASE}/vtop/academics/common/CalendarPreview`, {
+      method: 'POST',
+      headers: sharedHeaders,
+      body: calBody.toString(),
+    });
+    if (calRes.ok) {
+      const calHtml = await calRes.text();
+      academicCalendar = parseVtopAcademicCalendarHtml(calHtml);
+    }
+  } catch {
+    // Non-blocking: fallback calendar remains if endpoint differs
   }
 
-  const ttHtml = await ttRes.text();
-  const slots = parseVtopTimetableHtml(ttHtml);
-  if (slots.length === 0) {
-    throw new Error('Connected to VTOP, but no timetable rows were parsed for this semester.');
+  if (timetable.length === 0 && academicCalendar.length === 0) {
+    throw new Error('Connected to VTOP, but no timetable or calendar rows were parsed for this semester.');
   }
-  return slots;
+
+  const nextOrder =
+    academicCalendar.find((e) => e.type === 'DAY_ORDER' && e.dayOrder && e.dayOrder !== 'OFF')
+      ?.dayOrder ?? 'OFF';
+
+  return {
+    timetable,
+    academicCalendar,
+    detectedSaturdayOrder: nextOrder,
+  };
+}
+
+export async function loginAndFetchVtopTimetable(params: {
+  regNo: string;
+  password: string;
+  captchaText: string;
+  session: VtopCaptchaSession;
+  semesterSubId?: string;
+}): Promise<TimetableSlot[]> {
+  const res = await loginAndSyncVtopAcademicData(params);
+  return res.timetable;
+}
+
+export function parseVtopAcademicCalendarHtml(html: string): AcademicCalendarEvent[] {
+  const root = parse(html);
+  const rows = root.querySelectorAll('table tr');
+  const events: AcademicCalendarEvent[] = [];
+
+  rows.forEach((row, idx) => {
+    const cells = row.querySelectorAll('td').map((td) => td.text.replace(/\s+/g, ' ').trim());
+    if (cells.length < 2) return;
+    const text = cells.join(' ');
+    const lower = text.toLowerCase();
+
+    const dateMatch = text.match(/\b(\d{2}-[A-Za-z]{3}-\d{4}|\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})\b/);
+    const date = dateMatch ? dateMatch[1] : cells[0] || `Row ${idx + 1}`;
+
+    let dayOrder: SaturdayDayOrder | undefined;
+    if (lower.includes('monday day order') || lower.includes('mon order')) dayOrder = 'MON';
+    else if (lower.includes('tuesday day order') || lower.includes('tue order')) dayOrder = 'TUE';
+    else if (lower.includes('wednesday day order') || lower.includes('wed order')) dayOrder = 'WED';
+    else if (lower.includes('thursday day order') || lower.includes('thu order')) dayOrder = 'THU';
+    else if (lower.includes('friday day order') || lower.includes('fri order')) dayOrder = 'FRI';
+
+    const isHoliday = lower.includes('holiday') || lower.includes('no instructional');
+    const isExam = lower.includes('cat') || lower.includes('fat') || lower.includes('exam');
+
+    if (dayOrder || isHoliday || isExam) {
+      events.push({
+        id: `vtop-cal-${idx}`,
+        date,
+        title: cells[1] || text.slice(0, 60),
+        type: dayOrder ? 'DAY_ORDER' : isHoliday ? 'HOLIDAY' : 'EXAM',
+        dayOrder: dayOrder ?? (isHoliday ? 'OFF' : undefined),
+      });
+    }
+  });
+
+  return events;
 }
 
 export function parseVtopTimetableHtml(html: string): TimetableSlot[] {

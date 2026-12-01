@@ -1,4 +1,5 @@
 import {
+  AcademicCalendarEvent,
   DayGapAnalysis,
   DayKey,
   ExerciseItem,
@@ -12,6 +13,53 @@ import {
   UserProfile,
   WorkoutPlan,
 } from '../types';
+
+export const MOCK_ACADEMIC_CALENDAR: AcademicCalendarEvent[] = [
+  {
+    id: 'cal-1',
+    date: '2026-12-05',
+    title: 'Saturday — Monday Day Order',
+    type: 'DAY_ORDER',
+    dayOrder: 'MON',
+  },
+  {
+    id: 'cal-2',
+    date: '2026-12-12',
+    title: 'Second Saturday — No Instructional Day',
+    type: 'HOLIDAY',
+    dayOrder: 'OFF',
+  },
+  {
+    id: 'cal-3',
+    date: '2026-12-19',
+    title: 'Saturday — Wednesday Day Order',
+    type: 'DAY_ORDER',
+    dayOrder: 'WED',
+  },
+  {
+    id: 'cal-4',
+    date: '2026-12-25',
+    title: 'Christmas Holiday',
+    type: 'HOLIDAY',
+    dayOrder: 'OFF',
+  },
+  {
+    id: 'cal-5',
+    date: '2027-01-14',
+    title: 'Pongal / Makar Sankranti Break',
+    type: 'HOLIDAY',
+    dayOrder: 'OFF',
+  },
+];
+
+export function getNextSaturdayOrderFromCalendar(
+  calendar: AcademicCalendarEvent[]
+): SaturdayDayOrder {
+  const dayOrderEvent = calendar.find(
+    (e) => e.type === 'DAY_ORDER' && e.dayOrder && e.dayOrder !== 'OFF'
+  );
+  return dayOrderEvent?.dayOrder ?? 'OFF';
+}
 
 export const MOCK_VIT_TIMETABLE: TimetableSlot[] = [
   {
@@ -777,8 +825,9 @@ export function createDefaultProfile(): UserProfile {
     facilities: ['GYM', 'HOSTEL_ROOM'],
     hostelBlock: 'MH',
     messCategory: 'NON_VEG',
-    saturdayDayOrder: 'OFF',
+    saturdayDayOrder: getNextSaturdayOrderFromCalendar(MOCK_ACADEMIC_CALENDAR),
     timetable: MOCK_VIT_TIMETABLE,
+    academicCalendar: MOCK_ACADEMIC_CALENDAR,
     xp: 320,
     streakDays: 3,
     stepsToday: 2450,

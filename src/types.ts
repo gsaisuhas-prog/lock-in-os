@@ -25,6 +25,14 @@ export interface TimetableSlot {
   type: 'THEORY' | 'LAB';
 }
 
+export interface AcademicCalendarEvent {
+  id: string;
+  date: string; // YYYY-MM-DD or readable date
+  title: string;
+  type: 'HOLIDAY' | 'DAY_ORDER' | 'EXAM' | 'INSTRUCTIONAL';
+  dayOrder?: SaturdayDayOrder;
+}
+
 export interface DayGapAnalysis {
   hasOpenMorning: boolean;
   middayGapMinutes: number;
@@ -125,6 +133,7 @@ export interface UserProfile {
   messCategory: MessCategory;
   saturdayDayOrder: SaturdayDayOrder;
   timetable: TimetableSlot[];
+  academicCalendar: AcademicCalendarEvent[];
   xp: number;
   streakDays: number;
   stepsToday: number;

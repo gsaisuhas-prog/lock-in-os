@@ -31,6 +31,7 @@ import {
   generateBlendedWorkout,
   getTodayDayKey,
   getTodayIsoDate,
+  MOCK_ACADEMIC_CALENDAR,
 } from './src/data/vitData';
 import {
   loadProfileLocally,
@@ -86,6 +87,7 @@ export default function App() {
       } else if (saved.lastActiveDate !== today) {
         setProfile({
           ...saved,
+          academicCalendar: saved.academicCalendar ?? MOCK_ACADEMIC_CALENDAR,
           lastActiveDate: today,
           stepsToday: 0,
           stepRewardClaimedToday: false,
@@ -97,7 +99,10 @@ export default function App() {
           deepWorkSessionsToday: 0,
         });
       } else {
-        setProfile(saved);
+        setProfile({
+          ...saved,
+          academicCalendar: saved.academicCalendar ?? MOCK_ACADEMIC_CALENDAR,
+        });
       }
     })();
 
