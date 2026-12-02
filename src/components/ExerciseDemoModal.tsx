@@ -200,6 +200,16 @@ export const ExerciseDemoModal: React.FC<ExerciseDemoModalProps> = ({
     kneeRY = 116 + dip * 0.85;
     footRX = 66;
     footRY = 142;
+  } else if (animType === 'JUMPING_JACK') {
+    const spread = wave * 24;
+    handLX = 85 - spread * 0.6;
+    handLY = 76 - spread * 1.6;
+    handRX = 135 + spread * 0.6;
+    handRY = 76 - spread * 1.6;
+    kneeLX = 94 - spread * 0.5;
+    footLX = 92 - spread;
+    kneeRX = 126 + spread * 0.5;
+    footRX = 128 + spread;
   }
 
   return (

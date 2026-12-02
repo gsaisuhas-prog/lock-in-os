@@ -367,7 +367,7 @@ export function parseIcsTimetable(icsText: string): TimetableSlot[] {
   return parsed;
 }
 
-const GENERAL_EXERCISES: Record<'SQUAT' | 'PUSHUP' | 'PLANK' | 'RUN' | 'LUNGE', ExerciseItem> = {
+const GENERAL_EXERCISES: Record<'SQUAT' | 'PUSHUP' | 'PLANK' | 'RUN' | 'LUNGE' | 'JACKS', ExerciseItem> = {
   SQUAT: {
     id: 'ex-bw-squat',
     name: 'Bodyweight Squats',
@@ -440,10 +440,24 @@ const GENERAL_EXERCISES: Record<'SQUAT' | 'PUSHUP' | 'PLANK' | 'RUN' | 'LUNGE', 
     ],
     animType: 'LUNGE',
   },
+  JACKS: {
+    id: 'ex-metabolic-jacks',
+    name: 'NTC-Style Cardio Intervals',
+    facility: 'HOSTEL_ROOM',
+    setsReps: '4 rounds × 40s on / 20s rest',
+    xp: 55,
+    formCue: 'Light on your toes, steady breathing; step-out jacks for low impact.',
+    steps: [
+      'Stand tall with arms at your sides and core lightly braced.',
+      'Jump feet out while raising arms overhead, then return smoothly.',
+      'Keep a crisp, repeatable pace for 40 seconds and rest 20 seconds.',
+    ],
+    animType: 'JUMPING_JACK',
+  },
 };
 
-const GYM_EXERCISES: ExerciseItem[] = [
-  {
+const GYM_EXERCISES: Record<'PRESS' | 'ROW' | 'GOBLET' | 'OVERHEAD', ExerciseItem> = {
+  PRESS: {
     id: 'ex-gym-press',
     name: 'Dumbbell Chest Press',
     facility: 'GYM',
@@ -457,7 +471,7 @@ const GYM_EXERCISES: ExerciseItem[] = [
     ],
     animType: 'PRESS',
   },
-  {
+  ROW: {
     id: 'ex-gym-row',
     name: 'Seated Cable / Dumbbell Row',
     facility: 'GYM',
@@ -471,24 +485,80 @@ const GYM_EXERCISES: ExerciseItem[] = [
     ],
     animType: 'ROW',
   },
-];
-
-const SWIM_EXERCISES: ExerciseItem[] = [
-  {
-    id: 'ex-swim-laps',
-    name: 'Freestyle / Breaststroke Laps',
-    facility: 'SWIMMING',
-    setsReps: '8 × 25m (45s rest)',
-    xp: 75,
-    formCue: 'Exhale smoothly underwater; keep hips high near the surface.',
+  GOBLET: {
+    id: 'ex-gym-goblet',
+    name: 'Goblet Squats (Dumbbell)',
+    facility: 'GYM',
+    setsReps: '3 sets × 10–12 reps',
+    xp: 60,
+    formCue: 'Hold one dumbbell tight at your chest; elbows inside knees at bottom.',
     steps: [
-      'Push off the wall in a long streamline glide before your first stroke.',
-      'Rotate shoulders gently with each reach and breathe every 2–3 strokes.',
-      'Rest 45 seconds at the wall between laps to keep form clean.',
+      'Hold one dumbbell vertically against your upper chest with both hands.',
+      'Sit hips down between your knees while keeping your back flat.',
+      'Drive through mid-foot to stand tall; add weight only when all reps stay clean.',
+    ],
+    animType: 'SQUAT',
+  },
+  OVERHEAD: {
+    id: 'ex-gym-ohp',
+    name: 'Dumbbell Shoulder Press',
+    facility: 'GYM',
+    setsReps: '3 sets × 10 reps',
+    xp: 50,
+    formCue: 'Squeeze glutes and abs so your lower back does not arch.',
+    steps: [
+      'Hold dumbbells at shoulder height with palms facing forward.',
+      'Press straight overhead until arms are tall without shrugging.',
+      'Lower under control for 2 seconds back to shoulder level.',
+    ],
+    animType: 'PRESS',
+  },
+};
+
+const SWIM_EXERCISES: Record<'INTERVALS' | 'ENDURANCE' | 'RECOVERY', ExerciseItem> = {
+  INTERVALS: {
+    id: 'ex-swim-intervals',
+    name: 'Pool Fat-Burn Intervals',
+    facility: 'SWIMMING',
+    setsReps: '10 × 25m brisk (30s rest)',
+    xp: 80,
+    formCue: 'Swim strong for 25m, catch your breath at the wall, repeat.',
+    steps: [
+      'Warm up with 2 easy laps of freestyle or breaststroke.',
+      'Swim 25m at a brisk 7/10 effort, keeping hips high and exhaling underwater.',
+      'Rest 30 seconds at the wall between lengths so every lap stays crisp.',
     ],
     animType: 'SWIM',
   },
-];
+  ENDURANCE: {
+    id: 'ex-swim-pyramid',
+    name: 'Pyramid Endurance Swim',
+    facility: 'SWIMMING',
+    setsReps: '25m–50m–75m–50m–25m',
+    xp: 85,
+    formCue: 'Smooth, long strokes; breathe every 2–3 strokes without rushing.',
+    steps: [
+      'Push off in a long streamline glide before starting your stroke.',
+      'Complete 25m, 50m, 75m, 50m, and 25m with 30–45s rest between sets.',
+      'Finish with 1 easy cool-down lap focusing on relaxed breathing.',
+    ],
+    animType: 'SWIM',
+  },
+  RECOVERY: {
+    id: 'ex-swim-recovery',
+    name: 'Low-Impact Pool Conditioning',
+    facility: 'SWIMMING',
+    setsReps: '6 × 25m steady (45s rest)',
+    xp: 65,
+    formCue: 'Keep effort light (5/10) so you recover well for your next gym lift.',
+    steps: [
+      'Use easy freestyle or breaststroke to loosen tight shoulders and back.',
+      'Keep breathing rhythmic and unhurried across each 25m length.',
+      'Rest 45 seconds at the wall to keep heart rate in the recovery zone.',
+    ],
+    animType: 'SWIM',
+  },
+};
 
 export function generateBlendedWorkout(
   profile: UserProfile,
@@ -502,52 +572,92 @@ export function generateBlendedWorkout(
   const gap = analyzeDayGaps(classes);
   const facilities = profile.facilities.length > 0 ? profile.facilities : ['HOSTEL_ROOM'];
   const isJointSafe = profile.biometrics.bodyTier === 'HIGHER_BF_BROAD';
-  const isCutOrEndurance =
-    profile.biometrics.objective === 'LEAN_CUT' ||
-    profile.biometrics.objective === 'ENDURANCE';
+  const obj = profile.biometrics.objective;
 
   const exercises: ExerciseItem[] = [];
   const hasGym = facilities.includes('GYM');
   const hasSwim = facilities.includes('SWIMMING');
+  const hasHostel = facilities.includes('HOSTEL_ROOM');
 
+  // 1. Primary Resistance / Strength Block (tailored to Goal + Facility)
   if (hasGym) {
-    exercises.push(...GYM_EXERCISES);
-  }
-  if (hasSwim) {
-    exercises.push(...SWIM_EXERCISES);
-  }
-
-  // Always blend general no-equipment movements
-  exercises.push({
-    ...GENERAL_EXERCISES.SQUAT,
-    setsReps: isJointSafe ? '3 sets × 12 slow reps' : '3 sets × 15 reps',
-    formCue: isJointSafe
-      ? 'Use a chair behind you for support if needed; smooth knees-friendly tempo.'
-      : GENERAL_EXERCISES.SQUAT.formCue,
-  });
-
-  exercises.push({
-    ...GENERAL_EXERCISES.PUSHUP,
-    name: isJointSafe ? 'Incline / Knee Push-Ups' : 'Controlled Push-Ups',
-    setsReps: isJointSafe ? '3 sets × 10 incline reps' : '3 sets × 12 reps',
-  });
-
-  exercises.push(GENERAL_EXERCISES.PLANK);
-
-  if (!hasGym && !hasSwim) {
+    exercises.push({
+      ...GYM_EXERCISES.PRESS,
+      setsReps: obj === 'MUSCLE_GAIN' ? '4 sets × 8–10 reps' : '3 sets × 12 reps',
+    });
+    exercises.push({
+      ...GYM_EXERCISES.ROW,
+      setsReps: obj === 'MUSCLE_GAIN' ? '4 sets × 8–10 reps' : '3 sets × 12–15 reps',
+    });
+    exercises.push({
+      ...GYM_EXERCISES.GOBLET,
+      setsReps: obj === 'MUSCLE_GAIN' ? '4 sets × 8–10 reps' : '3 sets × 12 reps',
+    });
+    if (obj === 'MUSCLE_GAIN' && !hasSwim) {
+      exercises.push(GYM_EXERCISES.OVERHEAD);
+    }
+  } else {
+    // No Gym selected: proven NTC-style bodyweight compound strength
+    exercises.push({
+      ...GENERAL_EXERCISES.SQUAT,
+      setsReps: isJointSafe ? '3 sets × 12 slow reps' : obj === 'MUSCLE_GAIN' ? '4 sets × 15–18 slow reps' : '3 sets × 18 reps',
+      formCue: isJointSafe
+        ? 'Use a chair behind you for support if needed; smooth knees-friendly tempo.'
+        : GENERAL_EXERCISES.SQUAT.formCue,
+    });
+    exercises.push({
+      ...GENERAL_EXERCISES.PUSHUP,
+      name: isJointSafe ? 'Incline / Knee Push-Ups' : 'Controlled Push-Ups',
+      setsReps: isJointSafe ? '3 sets × 10 incline reps' : obj === 'MUSCLE_GAIN' ? '4 sets × 12–15 reps' : '3 sets × 12 reps',
+    });
     exercises.push(GENERAL_EXERCISES.LUNGE);
   }
 
-  // Always include Campus Jog / Run (joint-safe brisk walk-jog option for Higher BF)
-  const targetKm = isCutOrEndurance ? 2.5 : 2.0;
-  exercises.push({
-    ...GENERAL_EXERCISES.RUN,
-    name: isJointSafe
-      ? `Campus Brisk Walk / Jog (${targetKm.toFixed(1)} km)`
-      : `Campus Jog / Run (${targetKm.toFixed(1)} km)`,
-    setsReps: `${targetKm.toFixed(1)} km steady pace`,
-    targetKm,
-  });
+  // 2. Blended Hostel / Core Finisher (especially when Hostel Room is combined with Gym/Swim)
+  if (hasHostel || !hasGym) {
+    if (hasGym) {
+      // Gym + Hostel: add bodyweight push-up finisher + core
+      exercises.push({
+        ...GENERAL_EXERCISES.PUSHUP,
+        name: isJointSafe ? 'Incline Push-Up Finisher' : 'Tempo Push-Up Finisher',
+        setsReps: '2 sets × max clean reps',
+      });
+    }
+    exercises.push({
+      ...GENERAL_EXERCISES.PLANK,
+      setsReps: obj === 'ENDURANCE' ? '3 sets × 50 sec' : '3 sets × 40 sec',
+    });
+  } else {
+    exercises.push(GENERAL_EXERCISES.PLANK);
+  }
+
+  // 3. Conditioning / Fat-Loss / Endurance Block (smartly avoids redundant cardio)
+  if (hasSwim) {
+    // When Gym + Swimming are both selected for Muscle Gain, keep swim low-impact recovery
+    if (hasGym && obj === 'MUSCLE_GAIN') {
+      exercises.push(SWIM_EXERCISES.RECOVERY);
+    } else if (obj === 'ENDURANCE') {
+      exercises.push(SWIM_EXERCISES.ENDURANCE);
+    } else {
+      exercises.push(SWIM_EXERCISES.INTERVALS);
+    }
+  } else {
+    // No Swimming: add metabolic hostel cardio (for Lean Cut) + Campus Run
+    if (obj === 'LEAN_CUT' && hasHostel && !isJointSafe) {
+      exercises.push(GENERAL_EXERCISES.JACKS);
+    }
+    const targetKm = obj === 'ENDURANCE' ? 3.0 : obj === 'LEAN_CUT' ? 2.5 : 1.5;
+    exercises.push({
+      ...GENERAL_EXERCISES.RUN,
+      name: isJointSafe
+        ? `Campus Brisk Walk / Jog (${targetKm.toFixed(1)} km)`
+        : obj === 'MUSCLE_GAIN'
+        ? `Light Zone-2 Recovery Jog (${targetKm.toFixed(1)} km)`
+        : `Campus Jog / Run (${targetKm.toFixed(1)} km)`,
+      setsReps: `${targetKm.toFixed(1)} km steady pace`,
+      targetKm,
+    });
+  }
 
   // Trim 1 auxiliary movement on busy lab days so it stays realistic
   const finalExercises = gap.isBusyLabDay ? exercises.slice(0, 5) : exercises;
@@ -563,13 +673,20 @@ export function generateBlendedWorkout(
     )
     .join(' + ');
 
+  const goalTag =
+    obj === 'LEAN_CUT'
+      ? 'Fat-Loss & Muscle Retention'
+      : obj === 'MUSCLE_GAIN'
+      ? 'Hypertrophy & Progressive Overload'
+      : 'Stamina & Aerobic Capacity';
+
   return {
-    title: `${facilityLabels} Blended Protocol`,
+    title: `${facilityLabels} • ${goalTag}`,
     bannerTheme,
     scheduledWindow: gap.recommendedWindow,
     summary: gap.isBusyLabDay
-      ? 'Compact lab-day session: high-return compound + cardio blend.'
-      : 'Balanced blend of facility work, bodyweight control, and campus cardio.',
+      ? 'Compact lab-day protocol: high-return compounds + targeted conditioning.'
+      : `Proven ${goalTag.toLowerCase()} blend tailored to your selected access.`,
     exercises: finalExercises,
   };
 }
