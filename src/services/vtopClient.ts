@@ -47,10 +47,14 @@ export async function clearVtopCredentials(): Promise<void> {
   await SecureStore.deleteItemAsync(KEY_PASS);
 }
 
-function extractJsessionId(headers: Headers): string {
+function extractSessionCookies(headers: Headers): string {
   const rawCookie = headers.get('set-cookie') ?? '';
-  const match = rawCookie.match(/JSESSIONID=([^;]+)/i);
-  return match ? match[1] : '';
+  const jsid = rawCookie.match(/JSESSIONID=([^;]+)/i)?.[1];
+  const serverId = rawCookie.match(/SERVERID=([^;]+)/i)?.[1];
+  const parts: string[] = [];
+  if (jsid) parts.push(`JSESSIONID=${jsid}`);
+  if (serverId) parts.push(`SERVERID=${serverId}`);
+  return parts.join('; ');
 }
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -71,7 +75,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 }
 
 export async function initVtopCaptchaSession(): Promise<VtopCaptchaSession> {
-  const loginPageRes = await fetch(`${VTOP_BASE}/vtop/login`, {
+  const loginPageRes = await fetch(`${VTOP_BASE}/vtop/open/page`, {
     method: 'GET',
     headers: {
       'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36',
@@ -86,9 +90,9 @@ export async function initVtopCaptchaSession(): Promise<VtopCaptchaSession> {
   const root = parse(html);
   const csrfInput = root.querySelector('input[name="_csrf"]');
   const csrfToken = csrfInput?.getAttribute('value') ?? '';
-  const jsessionId = extractJsessionId(loginPageRes.headers);
+  const jsessionId = extractSessionCookies(loginPageRes.headers);
 
-  // Extract inline base64 captcha or fetch captcha endpoint
+  // Extract inline base64 captcha if already present
   const captchaImg = root.querySelector('#captchaBlock img, img[alt*="captcha" i], img[src*="captcha" i]');
   const inlineSrc = captchaImg?.getAttribute('src') ?? '';
   if (inlineSrc.startsWith('data:image')) {
@@ -98,7 +102,8 @@ export async function initVtopCaptchaSession(): Promise<VtopCaptchaSession> {
   const captchaRes = await fetch(`${VTOP_BASE}/vtop/get/new/captcha`, {
     method: 'GET',
     headers: {
-      Cookie: jsessionId ? `JSESSIONID=${jsessionId}` : '',
+      'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36',
+      ...(jsessionId ? { Cookie: jsessionId } : {}),
     },
   });
 
@@ -106,12 +111,30 @@ export async function initVtopCaptchaSession(): Promise<VtopCaptchaSession> {
     throw new Error('Could not fetch VTOP CAPTCHA image.');
   }
 
+  const contentType = (captchaRes.headers.get('content-type') ?? '').toLowerCase();
+  if (contentType.includes('text/html') || contentType.includes('text/plain')) {
+    const captchaHtml = await captchaRes.text();
+    const cRoot = parse(captchaHtml);
+    const imgSrc =
+      cRoot.querySelector('img')?.getAttribute('src') ??
+      captchaHtml.match(/src=["'](data:image\/[^"']+)["']/i)?.[1] ??
+      '';
+    if (!imgSrc.startsWith('data:image')) {
+      throw new Error('VTOP CAPTCHA HTML did not contain an image.');
+    }
+    return {
+      jsessionId: extractSessionCookies(captchaRes.headers) || jsessionId,
+      csrfToken,
+      captchaBase64: imgSrc,
+    };
+  }
+
   const buf = await captchaRes.arrayBuffer();
   const b64 = arrayBufferToBase64(buf);
   return {
-    jsessionId,
+    jsessionId: extractSessionCookies(captchaRes.headers) || jsessionId,
     csrfToken,
-    captchaBase64: `data:image/png;base64,${b64}`,
+    captchaBase64: `data:image/jpeg;base64,${b64}`,
   };
 }
 
@@ -129,7 +152,11 @@ export async function loginAndSyncVtopAcademicData(params: {
   semesterSubId?: string;
 }): Promise<VtopSyncResult> {
   const { regNo, password, captchaText, session, semesterSubId = 'VL20252605' } = params;
-  const cookieHeader = session.jsessionId ? `JSESSIONID=${session.jsessionId}` : '';
+  const cookieHeader = session.jsessionId.includes('=')
+    ? session.jsessionId
+    : session.jsessionId
+    ? `JSESSIONID=${session.jsessionId}`
+    : '';
 
   const form = new URLSearchParams({
     _csrf: session.csrfToken,
@@ -152,10 +179,10 @@ export async function loginAndSyncVtopAcademicData(params: {
     throw new Error('VTOP rejected login: invalid credentials or CAPTCHA.');
   }
 
-  const nextCookie = extractJsessionId(authRes.headers) || session.jsessionId;
+  const nextCookie = extractSessionCookies(authRes.headers) || cookieHeader;
   const sharedHeaders = {
     'Content-Type': 'application/x-www-form-urlencoded',
-    Cookie: nextCookie ? `JSESSIONID=${nextCookie}` : '',
+    ...(nextCookie ? { Cookie: nextCookie } : {}),
   };
 
   // 1. Fetch Timetable

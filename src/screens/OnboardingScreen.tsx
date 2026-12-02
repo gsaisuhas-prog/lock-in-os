@@ -780,7 +780,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   captchaImg: {
-    height: 54,
+    width: '100%',
+    height: 64,
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
   },
