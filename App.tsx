@@ -514,6 +514,12 @@ export default function App() {
                       timetable: [...prev.timetable, slot],
                     }))
                   }
+                  onReplaceTimetable={(slots: TimetableSlot[]) =>
+                    persistProfile((prev) => ({
+                      ...prev,
+                      timetable: slots,
+                    }))
+                  }
                   onRemoveClass={(id: string) =>
                     persistProfile((prev) => ({
                       ...prev,

@@ -40,6 +40,7 @@ import {
   getDayClasses,
   parseCsvTimetable,
   parseIcsTimetable,
+  parsePastedVtopTimetable,
 } from '../data/vitData';
 import {
   initVtopCaptchaSession,
@@ -78,13 +79,15 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [draft, setDraft] = useState<UserProfile>(profile);
 
-  // Step 1 VTOP state
+  // Step 1 VTOP & Paste state
   const [regNo, setRegNo] = useState('');
   const [vtopPass, setVtopPass] = useState('');
   const [captchaText, setCaptchaText] = useState('');
   const [vtopSession, setVtopSession] = useState<VtopCaptchaSession | null>(null);
   const [vtopStatus, setVtopStatus] = useState<string | null>(null);
   const [vtopBusy, setVtopBusy] = useState(false);
+  const [showPasteBox, setShowPasteBox] = useState(false);
+  const [pastedText, setPastedText] = useState('');
 
   // Step 2 numeric strings
   const [heightStr, setHeightStr] = useState(String(profile.biometrics.heightCm));
@@ -173,6 +176,21 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
       setVtopStatus(err instanceof Error ? err.message : 'VTOP sync failed.');
     }
     setVtopBusy(false);
+  };
+
+  const handleApplyPastedTimetable = () => {
+    const parsed = parsePastedVtopTimetable(pastedText);
+    if (parsed.length === 0) {
+      setVtopStatus(
+        'Could not detect VIT slots in pasted text. Copy the VTOP Time Table (with course codes & slots like A1+TA1 or A1-BCSE202L-TH-SJT-304) and try again.'
+      );
+      return;
+    }
+    setDraft((d) => ({ ...d, timetable: parsed }));
+    setShowPasteBox(false);
+    setPastedText('');
+    setVtopStatus(`Imported ${parsed.length} timetable classes from pasted VTOP text!`);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
   const toggleFacility = (fac: TrainingFacility) => {
@@ -264,11 +282,42 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
               {draft.timetable.length} sample VIT classes loaded ({mondayGap.recommendedWindow} open). Import your own .ics or .csv file anytime, or edit classes later in the Timetable tab.
             </Text>
             <View style={styles.rowBtns}>
-              <TouchableOpacity onPress={handleImportFile} style={styles.outlineBtn}>
+              <TouchableOpacity onPress={handleImportFile} style={[styles.outlineBtn, { flex: 1 }]}>
                 <FileUp size={14} color={COLORS.cyberCyan} />
                 <Text style={styles.outlineBtnText}>Import .ics / .csv</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setShowPasteBox((s) => !s)}
+                style={[styles.outlineBtn, { flex: 1 }]}
+              >
+                <Text style={styles.outlineBtnText}>
+                  {showPasteBox ? 'Hide Paste' : 'Paste VTOP Table'}
+                </Text>
+              </TouchableOpacity>
             </View>
+
+            {showPasteBox && (
+              <View style={{ gap: 8, marginTop: 4 }}>
+                <Text style={styles.cardSub}>
+                  Open VTOP → Time Table → Select & Copy the table, then paste it below:
+                </Text>
+                <TextInput
+                  value={pastedText}
+                  onChangeText={setPastedText}
+                  placeholder="Paste VTOP timetable text here (e.g. BCSE202L  A1+TA1  SJT-304 or MON A1-BCSE202L-TH-SJT-304-ALL)..."
+                  placeholderTextColor={COLORS.textMuted}
+                  multiline
+                  numberOfLines={4}
+                  style={[styles.input, { minHeight: 90, textAlignVertical: 'top' }]}
+                />
+                <TouchableOpacity
+                  onPress={handleApplyPastedTimetable}
+                  style={styles.primaryBtn}
+                >
+                  <Text style={styles.primaryBtnText}>Parse & Apply Timetable</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
 
           <View style={styles.card}>

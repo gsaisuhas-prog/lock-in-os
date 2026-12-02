@@ -22,12 +22,14 @@ import {
   generateNightRevision,
   getDayClasses,
   getTodayDayKey,
+  parsePastedVtopTimetable,
 } from '../data/vitData';
 
 interface TimetableScreenProps {
   profile: UserProfile;
   onChangeSaturdayOrder: (order: SaturdayDayOrder) => void;
   onAddClass: (slot: TimetableSlot) => void;
+  onReplaceTimetable: (slots: TimetableSlot[]) => void;
   onRemoveClass: (id: string) => void;
 }
 
@@ -38,11 +40,15 @@ export const TimetableScreen: React.FC<TimetableScreenProps> = ({
   profile,
   onChangeSaturdayOrder,
   onAddClass,
+  onReplaceTimetable,
   onRemoveClass,
 }) => {
   const [selectedDay, setSelectedDay] = useState<DayKey>(getTodayDayKey());
   const [showCalendarPanel, setShowCalendarPanel] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showPastePanel, setShowPastePanel] = useState(false);
+  const [pasteInput, setPasteInput] = useState('');
+  const [pasteMsg, setPasteMsg] = useState<string | null>(null);
 
   const [courseCode, setCourseCode] = useState('');
   const [courseTitle, setCourseTitle] = useState('');
@@ -134,16 +140,56 @@ export const TimetableScreen: React.FC<TimetableScreenProps> = ({
             {selectedDay} Schedule
             {selectedDay === 'SAT' ? ` (${profile.saturdayDayOrder})` : ''}
           </Text>
-          {selectedDay !== 'SAT' && (
+          <View style={{ flexDirection: 'row', gap: 6 }}>
             <TouchableOpacity
-              onPress={() => setShowAddForm((s) => !s)}
+              onPress={() => setShowPastePanel((s) => !s)}
               style={styles.pillBtn}
             >
-              <Plus size={13} color={COLORS.cyberCyan} />
-              <Text style={styles.pillBtnText}>Add Class</Text>
+              <Text style={styles.pillBtnText}>Paste VTOP</Text>
             </TouchableOpacity>
-          )}
+            {selectedDay !== 'SAT' && (
+              <TouchableOpacity
+                onPress={() => setShowAddForm((s) => !s)}
+                style={styles.pillBtn}
+              >
+                <Plus size={13} color={COLORS.cyberCyan} />
+                <Text style={styles.pillBtnText}>Add</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
+
+        {showPastePanel && (
+          <View style={{ gap: 8, marginBottom: 4 }}>
+            <TextInput
+              value={pasteInput}
+              onChangeText={setPasteInput}
+              placeholder="Paste VTOP timetable here..."
+              placeholderTextColor={COLORS.textMuted}
+              multiline
+              numberOfLines={4}
+              style={[styles.input, { minHeight: 85, textAlignVertical: 'top' }]}
+            />
+            {pasteMsg && <Text style={{ color: COLORS.cyberCyan, fontSize: 11 }}>{pasteMsg}</Text>}
+            <TouchableOpacity
+              onPress={() => {
+                const parsed = parsePastedVtopTimetable(pasteInput);
+                if (parsed.length === 0) {
+                  setPasteMsg('No VIT slots found. Copy the VTOP Time Table and paste again.');
+                  return;
+                }
+                onReplaceTimetable(parsed);
+                setPasteInput('');
+                setShowPastePanel(false);
+                setPasteMsg(null);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              }}
+              style={styles.addBtn}
+            >
+              <Text style={styles.addBtnText}>Parse & Apply Timetable</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {dayClasses.length === 0 ? (
           <Text style={styles.emptyText}>

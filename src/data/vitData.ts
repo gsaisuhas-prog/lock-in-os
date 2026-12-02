@@ -320,6 +320,168 @@ export function parseCsvTimetable(csvText: string): TimetableSlot[] {
   return parsed;
 }
 
+type SlotSchedule = { day: TimetableSlot['day']; startTime: string; endTime: string; type: 'THEORY' | 'LAB' };
+
+const VIT_FFCS_SLOT_MAP: Record<string, SlotSchedule[]> = {
+  A1: [{ day: 'MON', startTime: '08:00', endTime: '08:50', type: 'THEORY' }, { day: 'WED', startTime: '09:00', endTime: '09:50', type: 'THEORY' }],
+  B1: [{ day: 'TUE', startTime: '08:00', endTime: '08:50', type: 'THEORY' }, { day: 'THU', startTime: '09:00', endTime: '09:50', type: 'THEORY' }],
+  C1: [{ day: 'WED', startTime: '08:00', endTime: '08:50', type: 'THEORY' }, { day: 'FRI', startTime: '09:00', endTime: '09:50', type: 'THEORY' }],
+  D1: [{ day: 'THU', startTime: '08:00', endTime: '08:50', type: 'THEORY' }, { day: 'MON', startTime: '10:00', endTime: '10:50', type: 'THEORY' }],
+  E1: [{ day: 'FRI', startTime: '08:00', endTime: '08:50', type: 'THEORY' }, { day: 'TUE', startTime: '10:00', endTime: '10:50', type: 'THEORY' }],
+  F1: [{ day: 'MON', startTime: '09:00', endTime: '09:50', type: 'THEORY' }, { day: 'WED', startTime: '10:00', endTime: '10:50', type: 'THEORY' }],
+  G1: [{ day: 'TUE', startTime: '09:00', endTime: '09:50', type: 'THEORY' }, { day: 'THU', startTime: '10:00', endTime: '10:50', type: 'THEORY' }],
+  TA1: [{ day: 'FRI', startTime: '10:00', endTime: '10:50', type: 'THEORY' }],
+  TB1: [{ day: 'MON', startTime: '11:00', endTime: '11:50', type: 'THEORY' }],
+  TC1: [{ day: 'TUE', startTime: '11:00', endTime: '11:50', type: 'THEORY' }],
+  TD1: [{ day: 'WED', startTime: '11:00', endTime: '11:50', type: 'THEORY' }],
+  TE1: [{ day: 'THU', startTime: '11:00', endTime: '11:50', type: 'THEORY' }],
+  TF1: [{ day: 'FRI', startTime: '11:00', endTime: '11:50', type: 'THEORY' }],
+  TG1: [{ day: 'MON', startTime: '12:00', endTime: '12:50', type: 'THEORY' }],
+  TAA1: [{ day: 'TUE', startTime: '12:00', endTime: '12:50', type: 'THEORY' }],
+  TCC1: [{ day: 'THU', startTime: '12:00', endTime: '12:50', type: 'THEORY' }],
+  A2: [{ day: 'MON', startTime: '14:00', endTime: '14:50', type: 'THEORY' }, { day: 'WED', startTime: '15:00', endTime: '15:50', type: 'THEORY' }],
+  B2: [{ day: 'TUE', startTime: '14:00', endTime: '14:50', type: 'THEORY' }, { day: 'THU', startTime: '15:00', endTime: '15:50', type: 'THEORY' }],
+  C2: [{ day: 'WED', startTime: '14:00', endTime: '14:50', type: 'THEORY' }, { day: 'FRI', startTime: '15:00', endTime: '15:50', type: 'THEORY' }],
+  D2: [{ day: 'THU', startTime: '14:00', endTime: '14:50', type: 'THEORY' }, { day: 'MON', startTime: '16:00', endTime: '16:50', type: 'THEORY' }],
+  E2: [{ day: 'FRI', startTime: '14:00', endTime: '14:50', type: 'THEORY' }, { day: 'TUE', startTime: '16:00', endTime: '16:50', type: 'THEORY' }],
+  F2: [{ day: 'MON', startTime: '15:00', endTime: '15:50', type: 'THEORY' }, { day: 'WED', startTime: '16:00', endTime: '16:50', type: 'THEORY' }],
+  G2: [{ day: 'TUE', startTime: '15:00', endTime: '15:50', type: 'THEORY' }, { day: 'THU', startTime: '16:00', endTime: '16:50', type: 'THEORY' }],
+  TA2: [{ day: 'FRI', startTime: '16:00', endTime: '16:50', type: 'THEORY' }],
+  TB2: [{ day: 'MON', startTime: '17:00', endTime: '17:50', type: 'THEORY' }],
+  TC2: [{ day: 'TUE', startTime: '17:00', endTime: '17:50', type: 'THEORY' }],
+  TD2: [{ day: 'WED', startTime: '17:00', endTime: '17:50', type: 'THEORY' }],
+  TE2: [{ day: 'THU', startTime: '17:00', endTime: '17:50', type: 'THEORY' }],
+  TF2: [{ day: 'FRI', startTime: '17:00', endTime: '17:50', type: 'THEORY' }],
+  TG2: [{ day: 'MON', startTime: '18:00', endTime: '18:50', type: 'THEORY' }],
+};
+
+function resolveLabSchedule(labToken: string): SlotSchedule | null {
+  const num = parseInt(labToken.replace(/^L/i, ''), 10);
+  if (Number.isNaN(num) || num < 1 || num > 60) return null;
+  const days: TimetableSlot['day'][] = ['MON', 'TUE', 'WED', 'THU', 'FRI'];
+  const isEvening = num >= 31;
+  const offset = isEvening ? num - 31 : num - 1;
+  const dayIdx = Math.floor(offset / 6) % 5;
+  const slotInHalf = offset % 6;
+  const morningTimes = ['08:00', '08:50', '09:50', '10:40', '11:40', '12:30'];
+  const eveningTimes = ['14:00', '14:50', '15:50', '16:40', '17:40', '18:30'];
+  const startTime = (isEvening ? eveningTimes : morningTimes)[slotInHalf] ?? '14:00';
+  const [h, m] = startTime.split(':').map(Number);
+  const endMinutes = h * 60 + m + 50;
+  const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`;
+  return { day: days[dayIdx], startTime, endTime, type: 'LAB' };
+}
+
+/**
+ * Parses copy-pasted VTOP timetable text (supporting VTOP Weekly Grid copy-paste,
+ * VTOP Registered Courses table with FFCS slots like A1+TA1 / L31+L32, or CSV/TSV).
+ */
+export function parsePastedVtopTimetable(rawText: string): TimetableSlot[] {
+  const text = rawText.trim();
+  if (!text) return [];
+
+  const titleMap = new Map<string, string>();
+  const slots: TimetableSlot[] = [];
+  const seen = new Set<string>();
+  const validDays: TimetableSlot['day'][] = ['MON', 'TUE', 'WED', 'THU', 'FRI'];
+  const gridTimes = ['08:00', '09:00', '10:00', '11:00', '12:00', '12:50', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00'];
+
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+  // Pass 1: Extract course titles from course-list lines (e.g. "BCSE202L - Data Structures ...")
+  for (const line of lines) {
+    const cols = line.split(/\t+|\s{2,}/).map((c) => c.trim()).filter(Boolean);
+    const codeCol = cols.find((c) => /^[A-Z]{3,4}\d{3,4}[A-Z]?(\s|$|-)/.test(c));
+    if (codeCol) {
+      const code = codeCol.match(/^([A-Z]{3,4}\d{3,4}[A-Z]?)/)?.[1] ?? '';
+      if (code) {
+        const inline = codeCol.replace(code, '').replace(/^[\s-]+/, '').trim();
+        const next = cols[cols.indexOf(codeCol) + 1] ?? '';
+        titleMap.set(code, inline || (next.length > 3 ? next : code));
+      }
+    }
+  }
+
+  // Pass 2A: Parse VTOP Grid cells (e.g. "A1-BCSE202L-TH-SJT-304-ALL")
+  let currentDay: TimetableSlot['day'] | null = null;
+  for (const line of lines) {
+    const firstWord = line.split(/\s+/)[0]?.toUpperCase().slice(0, 3);
+    if (validDays.includes(firstWord as TimetableSlot['day'])) {
+      currentDay = firstWord as TimetableSlot['day'];
+    }
+    const gridMatches = [...line.matchAll(/([A-Z]\d+|L\d+)-([A-Z]{3,4}\d{3,4}[A-Z]?)-([A-Z]+)-([A-Z0-9-]+?)(?:-ALL|\s|$)/gi)];
+    gridMatches.forEach((m, idx) => {
+      const [, slotCode, code, kind, venue] = m;
+      const upperCode = code.toUpperCase();
+      const upperSlot = slotCode.toUpperCase();
+      const mapped = VIT_FFCS_SLOT_MAP[upperSlot]?.[0] ?? (upperSlot.startsWith('L') ? resolveLabSchedule(upperSlot) : null);
+      const day = currentDay ?? mapped?.day ?? validDays[idx % validDays.length];
+      const startTime = mapped?.startTime ?? gridTimes[idx % gridTimes.length];
+      const [h, min] = startTime.split(':').map(Number);
+      const endTime = mapped?.endTime ?? `${String(h).padStart(2, '0')}:${String(Math.min(55, min + 50)).padStart(2, '0')}`;
+      const type: 'THEORY' | 'LAB' = kind === 'LO' || kind === 'ELA' || upperSlot.startsWith('L') || upperCode.endsWith('P') ? 'LAB' : 'THEORY';
+      const key = `${day}-${startTime}-${upperCode}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        slots.push({
+          id: `paste-g-${key}`,
+          day,
+          courseCode: upperCode,
+          courseTitle: titleMap.get(upperCode) ?? upperCode,
+          slotCode: upperSlot,
+          venue,
+          startTime,
+          endTime,
+          type,
+        });
+      }
+    });
+  }
+
+  if (slots.length > 0) return slots;
+
+  // Pass 2B: Parse VTOP Registered Courses lines using FFCS slot-to-day/time mapping (e.g. "A1+TA1", "L31+L32")
+  for (const line of lines) {
+    const cols = line.split(/\t+|\s{2,}/).map((c) => c.trim()).filter(Boolean);
+    const codeMatch = line.match(/\b([A-Z]{3,4}\d{3,4}[A-Z]?)\b/);
+    const slotMatch = line.match(/\b((?:T?[A-G][12]|L\d{1,2})(?:\+(?:T?[A-G][12]|L\d{1,2}))*)\b/);
+    if (!codeMatch || !slotMatch) continue;
+
+    const code = codeMatch[1].toUpperCase();
+    const slotExpr = slotMatch[1].toUpperCase();
+    const venueMatch = line.match(/\b((?:SJT|TT|PRP|SMV|CDMM|GDN|MB)-?[A-Z0-9]+)\b/i);
+    const venue = venueMatch ? venueMatch[1].toUpperCase() : 'VIT';
+    const title = titleMap.get(code) ?? (cols.find((c) => c.length > 5 && !c.includes(code) && !c.includes(slotExpr)) || code);
+
+    const subSlots = slotExpr.split('+');
+    for (const sub of subSlots) {
+      const schedules = VIT_FFCS_SLOT_MAP[sub] ?? (sub.startsWith('L') ? [resolveLabSchedule(sub)].filter(Boolean) as SlotSchedule[] : []);
+      for (const sch of schedules) {
+        const key = `${sch.day}-${sch.startTime}-${code}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          slots.push({
+            id: `paste-s-${key}`,
+            day: sch.day,
+            courseCode: code,
+            courseTitle: title,
+            slotCode: sub,
+            venue,
+            startTime: sch.startTime,
+            endTime: sch.endTime,
+            type: sch.type,
+          });
+        }
+      }
+    }
+  }
+
+  if (slots.length > 0) return slots;
+
+  // Pass 2C: Fallback to CSV
+  return parseCsvTimetable(text);
+}
+
 export function parseIcsTimetable(icsText: string): TimetableSlot[] {
   const events = icsText.split('BEGIN:VEVENT').slice(1);
   const parsed: TimetableSlot[] = [];
@@ -365,6 +527,168 @@ export function parseIcsTimetable(icsText: string): TimetableSlot[] {
   });
 
   return parsed;
+}
+
+type SlotSchedule = { day: TimetableSlot['day']; startTime: string; endTime: string; type: 'THEORY' | 'LAB' };
+
+const VIT_FFCS_SLOT_MAP: Record<string, SlotSchedule[]> = {
+  A1: [{ day: 'MON', startTime: '08:00', endTime: '08:50', type: 'THEORY' }, { day: 'WED', startTime: '09:00', endTime: '09:50', type: 'THEORY' }],
+  B1: [{ day: 'TUE', startTime: '08:00', endTime: '08:50', type: 'THEORY' }, { day: 'THU', startTime: '09:00', endTime: '09:50', type: 'THEORY' }],
+  C1: [{ day: 'WED', startTime: '08:00', endTime: '08:50', type: 'THEORY' }, { day: 'FRI', startTime: '09:00', endTime: '09:50', type: 'THEORY' }],
+  D1: [{ day: 'THU', startTime: '08:00', endTime: '08:50', type: 'THEORY' }, { day: 'MON', startTime: '10:00', endTime: '10:50', type: 'THEORY' }],
+  E1: [{ day: 'FRI', startTime: '08:00', endTime: '08:50', type: 'THEORY' }, { day: 'TUE', startTime: '10:00', endTime: '10:50', type: 'THEORY' }],
+  F1: [{ day: 'MON', startTime: '09:00', endTime: '09:50', type: 'THEORY' }, { day: 'WED', startTime: '10:00', endTime: '10:50', type: 'THEORY' }],
+  G1: [{ day: 'TUE', startTime: '09:00', endTime: '09:50', type: 'THEORY' }, { day: 'THU', startTime: '10:00', endTime: '10:50', type: 'THEORY' }],
+  TA1: [{ day: 'FRI', startTime: '10:00', endTime: '10:50', type: 'THEORY' }],
+  TB1: [{ day: 'MON', startTime: '11:00', endTime: '11:50', type: 'THEORY' }],
+  TC1: [{ day: 'TUE', startTime: '11:00', endTime: '11:50', type: 'THEORY' }],
+  TD1: [{ day: 'WED', startTime: '11:00', endTime: '11:50', type: 'THEORY' }],
+  TE1: [{ day: 'THU', startTime: '11:00', endTime: '11:50', type: 'THEORY' }],
+  TF1: [{ day: 'FRI', startTime: '11:00', endTime: '11:50', type: 'THEORY' }],
+  TG1: [{ day: 'MON', startTime: '12:00', endTime: '12:50', type: 'THEORY' }],
+  TAA1: [{ day: 'TUE', startTime: '12:00', endTime: '12:50', type: 'THEORY' }],
+  TCC1: [{ day: 'THU', startTime: '12:00', endTime: '12:50', type: 'THEORY' }],
+  A2: [{ day: 'MON', startTime: '14:00', endTime: '14:50', type: 'THEORY' }, { day: 'WED', startTime: '15:00', endTime: '15:50', type: 'THEORY' }],
+  B2: [{ day: 'TUE', startTime: '14:00', endTime: '14:50', type: 'THEORY' }, { day: 'THU', startTime: '15:00', endTime: '15:50', type: 'THEORY' }],
+  C2: [{ day: 'WED', startTime: '14:00', endTime: '14:50', type: 'THEORY' }, { day: 'FRI', startTime: '15:00', endTime: '15:50', type: 'THEORY' }],
+  D2: [{ day: 'THU', startTime: '14:00', endTime: '14:50', type: 'THEORY' }, { day: 'MON', startTime: '16:00', endTime: '16:50', type: 'THEORY' }],
+  E2: [{ day: 'FRI', startTime: '14:00', endTime: '14:50', type: 'THEORY' }, { day: 'TUE', startTime: '16:00', endTime: '16:50', type: 'THEORY' }],
+  F2: [{ day: 'MON', startTime: '15:00', endTime: '15:50', type: 'THEORY' }, { day: 'WED', startTime: '16:00', endTime: '16:50', type: 'THEORY' }],
+  G2: [{ day: 'TUE', startTime: '15:00', endTime: '15:50', type: 'THEORY' }, { day: 'THU', startTime: '16:00', endTime: '16:50', type: 'THEORY' }],
+  TA2: [{ day: 'FRI', startTime: '16:00', endTime: '16:50', type: 'THEORY' }],
+  TB2: [{ day: 'MON', startTime: '17:00', endTime: '17:50', type: 'THEORY' }],
+  TC2: [{ day: 'TUE', startTime: '17:00', endTime: '17:50', type: 'THEORY' }],
+  TD2: [{ day: 'WED', startTime: '17:00', endTime: '17:50', type: 'THEORY' }],
+  TE2: [{ day: 'THU', startTime: '17:00', endTime: '17:50', type: 'THEORY' }],
+  TF2: [{ day: 'FRI', startTime: '17:00', endTime: '17:50', type: 'THEORY' }],
+  TG2: [{ day: 'MON', startTime: '18:00', endTime: '18:50', type: 'THEORY' }],
+};
+
+function resolveLabSchedule(labToken: string): SlotSchedule | null {
+  const num = parseInt(labToken.replace(/^L/i, ''), 10);
+  if (Number.isNaN(num) || num < 1 || num > 60) return null;
+  const days: TimetableSlot['day'][] = ['MON', 'TUE', 'WED', 'THU', 'FRI'];
+  const isEvening = num >= 31;
+  const offset = isEvening ? num - 31 : num - 1;
+  const dayIdx = Math.floor(offset / 6) % 5;
+  const slotInHalf = offset % 6;
+  const morningTimes = ['08:00', '08:50', '09:50', '10:40', '11:40', '12:30'];
+  const eveningTimes = ['14:00', '14:50', '15:50', '16:40', '17:40', '18:30'];
+  const startTime = (isEvening ? eveningTimes : morningTimes)[slotInHalf] ?? '14:00';
+  const [h, m] = startTime.split(':').map(Number);
+  const endMinutes = h * 60 + m + 50;
+  const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`;
+  return { day: days[dayIdx], startTime, endTime, type: 'LAB' };
+}
+
+/**
+ * Parses copy-pasted VTOP timetable text (supporting VTOP Weekly Grid copy-paste,
+ * VTOP Registered Courses table with FFCS slots like A1+TA1 / L31+L32, or CSV/TSV).
+ */
+export function parsePastedVtopTimetable(rawText: string): TimetableSlot[] {
+  const text = rawText.trim();
+  if (!text) return [];
+
+  const titleMap = new Map<string, string>();
+  const slots: TimetableSlot[] = [];
+  const seen = new Set<string>();
+  const validDays: TimetableSlot['day'][] = ['MON', 'TUE', 'WED', 'THU', 'FRI'];
+  const gridTimes = ['08:00', '09:00', '10:00', '11:00', '12:00', '12:50', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00'];
+
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+  // Pass 1: Extract course titles from course-list lines (e.g. "BCSE202L - Data Structures ...")
+  for (const line of lines) {
+    const cols = line.split(/\t+|\s{2,}/).map((c) => c.trim()).filter(Boolean);
+    const codeCol = cols.find((c) => /^[A-Z]{3,4}\d{3,4}[A-Z]?(\s|$|-)/.test(c));
+    if (codeCol) {
+      const code = codeCol.match(/^([A-Z]{3,4}\d{3,4}[A-Z]?)/)?.[1] ?? '';
+      if (code) {
+        const inline = codeCol.replace(code, '').replace(/^[\s-]+/, '').trim();
+        const next = cols[cols.indexOf(codeCol) + 1] ?? '';
+        titleMap.set(code, inline || (next.length > 3 ? next : code));
+      }
+    }
+  }
+
+  // Pass 2A: Parse VTOP Grid cells (e.g. "A1-BCSE202L-TH-SJT-304-ALL")
+  let currentDay: TimetableSlot['day'] | null = null;
+  for (const line of lines) {
+    const firstWord = line.split(/\s+/)[0]?.toUpperCase().slice(0, 3);
+    if (validDays.includes(firstWord as TimetableSlot['day'])) {
+      currentDay = firstWord as TimetableSlot['day'];
+    }
+    const gridMatches = [...line.matchAll(/([A-Z]\d+|L\d+)-([A-Z]{3,4}\d{3,4}[A-Z]?)-([A-Z]+)-([A-Z0-9-]+?)(?:-ALL|\s|$)/gi)];
+    gridMatches.forEach((m, idx) => {
+      const [, slotCode, code, kind, venue] = m;
+      const upperCode = code.toUpperCase();
+      const upperSlot = slotCode.toUpperCase();
+      const mapped = VIT_FFCS_SLOT_MAP[upperSlot]?.[0] ?? (upperSlot.startsWith('L') ? resolveLabSchedule(upperSlot) : null);
+      const day = currentDay ?? mapped?.day ?? validDays[idx % validDays.length];
+      const startTime = mapped?.startTime ?? gridTimes[idx % gridTimes.length];
+      const [h, min] = startTime.split(':').map(Number);
+      const endTime = mapped?.endTime ?? `${String(h).padStart(2, '0')}:${String(Math.min(55, min + 50)).padStart(2, '0')}`;
+      const type: 'THEORY' | 'LAB' = kind === 'LO' || kind === 'ELA' || upperSlot.startsWith('L') || upperCode.endsWith('P') ? 'LAB' : 'THEORY';
+      const key = `${day}-${startTime}-${upperCode}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        slots.push({
+          id: `paste-g-${key}`,
+          day,
+          courseCode: upperCode,
+          courseTitle: titleMap.get(upperCode) ?? upperCode,
+          slotCode: upperSlot,
+          venue,
+          startTime,
+          endTime,
+          type,
+        });
+      }
+    });
+  }
+
+  if (slots.length > 0) return slots;
+
+  // Pass 2B: Parse VTOP Registered Courses lines using FFCS slot-to-day/time mapping (e.g. "A1+TA1", "L31+L32")
+  for (const line of lines) {
+    const cols = line.split(/\t+|\s{2,}/).map((c) => c.trim()).filter(Boolean);
+    const codeMatch = line.match(/\b([A-Z]{3,4}\d{3,4}[A-Z]?)\b/);
+    const slotMatch = line.match(/\b((?:T?[A-G][12]|L\d{1,2})(?:\+(?:T?[A-G][12]|L\d{1,2}))*)\b/);
+    if (!codeMatch || !slotMatch) continue;
+
+    const code = codeMatch[1].toUpperCase();
+    const slotExpr = slotMatch[1].toUpperCase();
+    const venueMatch = line.match(/\b((?:SJT|TT|PRP|SMV|CDMM|GDN|MB)-?[A-Z0-9]+)\b/i);
+    const venue = venueMatch ? venueMatch[1].toUpperCase() : 'VIT';
+    const title = titleMap.get(code) ?? (cols.find((c) => c.length > 5 && !c.includes(code) && !c.includes(slotExpr)) || code);
+
+    const subSlots = slotExpr.split('+');
+    for (const sub of subSlots) {
+      const schedules = VIT_FFCS_SLOT_MAP[sub] ?? (sub.startsWith('L') ? [resolveLabSchedule(sub)].filter(Boolean) as SlotSchedule[] : []);
+      for (const sch of schedules) {
+        const key = `${sch.day}-${sch.startTime}-${code}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          slots.push({
+            id: `paste-s-${key}`,
+            day: sch.day,
+            courseCode: code,
+            courseTitle: title,
+            slotCode: sub,
+            venue,
+            startTime: sch.startTime,
+            endTime: sch.endTime,
+            type: sch.type,
+          });
+        }
+      }
+    }
+  }
+
+  if (slots.length > 0) return slots;
+
+  // Pass 2C: Fallback to CSV
+  return parseCsvTimetable(text);
 }
 
 const GENERAL_EXERCISES: Record<'SQUAT' | 'PUSHUP' | 'PLANK' | 'RUN' | 'LUNGE' | 'JACKS', ExerciseItem> = {
