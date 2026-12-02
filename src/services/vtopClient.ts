@@ -180,32 +180,83 @@ export async function loginAndSyncVtopAcademicData(params: {
   }
 
   const nextCookie = extractSessionCookies(authRes.headers) || cookieHeader;
+  const authRoot = parse(authHtml);
+  const activeCsrf =
+    authRoot.querySelector('input[name="_csrf"]')?.getAttribute('value') ||
+    authRoot.querySelector('meta[name="_csrf"]')?.getAttribute('content') ||
+    session.csrfToken;
+
   const sharedHeaders = {
     'Content-Type': 'application/x-www-form-urlencoded',
+    'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36',
     ...(nextCookie ? { Cookie: nextCookie } : {}),
   };
 
-  // 1. Fetch Timetable
-  const ttBody = new URLSearchParams({
-    _csrf: session.csrfToken,
-    authorizedID: regNo.trim().toUpperCase(),
-    semesterSubId,
-  });
+  // 1. Discover available semesters from StudentTimeTable page
+  const candidateSemesters: string[] = [];
+  if (semesterSubId && semesterSubId !== 'VL20252605') {
+    candidateSemesters.push(semesterSubId);
+  }
+  try {
+    const ttPageRes = await fetch(`${VTOP_BASE}/vtop/academics/common/StudentTimeTable`, {
+      method: 'POST',
+      headers: sharedHeaders,
+      body: new URLSearchParams({
+        _csrf: activeCsrf,
+        authorizedID: regNo.trim().toUpperCase(),
+      }).toString(),
+    });
+    if (ttPageRes.ok) {
+      const ttPageHtml = await ttPageRes.text();
+      const ttRoot = parse(ttPageHtml);
+      ttRoot.querySelectorAll('select#semesterSubId option, select[name="semesterSubId"] option').forEach((opt) => {
+        const val = opt.getAttribute('value')?.trim();
+        if (val && !candidateSemesters.includes(val)) {
+          candidateSemesters.push(val);
+        }
+      });
+    }
+  } catch {
+    // Fall back to standard VIT semester IDs
+  }
 
-  const ttRes = await fetch(`${VTOP_BASE}/vtop/processViewTimeTable`, {
-    method: 'POST',
-    headers: sharedHeaders,
-    body: ttBody.toString(),
-  });
+  for (const fb of ['VL20262705', 'VL20262701', 'VL20252605', 'VL20252601']) {
+    if (!candidateSemesters.includes(fb)) candidateSemesters.push(fb);
+  }
 
-  const ttHtml = ttRes.ok ? await ttRes.text() : '';
-  const timetable = ttHtml ? parseVtopTimetableHtml(ttHtml) : [];
+  // 2. Fetch Timetable across discovered semesters (Winter / Fall)
+  let timetable: TimetableSlot[] = [];
+  let activeSemesterId = candidateSemesters[0] ?? 'VL20262705';
 
-  // 2. Fetch Academic Calendar (Holidays + Saturday Day Orders)
+  for (const semId of candidateSemesters.slice(0, 4)) {
+    const ttBody = new URLSearchParams({
+      _csrf: activeCsrf,
+      authorizedID: regNo.trim().toUpperCase(),
+      semesterSubId: semId,
+    });
+
+    const ttRes = await fetch(`${VTOP_BASE}/vtop/processViewTimeTable`, {
+      method: 'POST',
+      headers: sharedHeaders,
+      body: ttBody.toString(),
+    });
+
+    if (ttRes.ok) {
+      const ttHtml = await ttRes.text();
+      const parsed = parseVtopTimetableHtml(ttHtml);
+      if (parsed.length > 0) {
+        timetable = parsed;
+        activeSemesterId = semId;
+        break;
+      }
+    }
+  }
+
+  // 3. Fetch Academic Calendar (Holidays + Saturday Day Orders)
   const calBody = new URLSearchParams({
-    _csrf: session.csrfToken,
+    _csrf: activeCsrf,
     authorizedID: regNo.trim().toUpperCase(),
-    semSubId: semesterSubId,
+    semSubId: activeSemesterId,
   });
 
   let academicCalendar: AcademicCalendarEvent[] = [];
@@ -224,7 +275,9 @@ export async function loginAndSyncVtopAcademicData(params: {
   }
 
   if (timetable.length === 0 && academicCalendar.length === 0) {
-    throw new Error('Connected to VTOP, but no timetable or calendar rows were parsed for this semester.');
+    throw new Error(
+      `Connected to VTOP (checked ${candidateSemesters.slice(0, 3).join(', ')}), but no timetable or calendar rows were parsed.`
+    );
   }
 
   const nextOrder =
@@ -295,14 +348,16 @@ export function parseVtopTimetableHtml(html: string): TimetableSlot[] {
 
   rows.forEach((row, idx) => {
     const cells = row.querySelectorAll('td').map((td) => td.text.replace(/\s+/g, ' ').trim());
-    if (cells.length < 5) return;
+    if (cells.length < 4) return;
 
-    const courseField = cells.find((c) => /^[A-Z]{4}\d{3}[A-Z]?/.test(c));
+    const courseField = cells.find((c) => /^[A-Z]{3,4}\d{3,4}[A-Z]?/.test(c));
     if (!courseField) return;
 
-    const codeMatch = courseField.match(/^([A-Z]{4}\d{3}[A-Z]?)/);
+    const codeMatch = courseField.match(/^([A-Z]{3,4}\d{3,4}[A-Z]?)/);
     const courseCode = codeMatch ? codeMatch[1] : `COURSE${idx}`;
-    const courseTitle = courseField.replace(courseCode, '').replace(/^[\s-]+/, '').trim() || courseCode;
+    const nextCellTitle = cells[cells.indexOf(courseField) + 1] ?? '';
+    const inlineTitle = courseField.replace(courseCode, '').replace(/^[\s-]+/, '').trim();
+    const courseTitle = inlineTitle || (nextCellTitle.length > 3 ? nextCellTitle : courseCode);
     const slotCode = cells.find((c) => /^[A-G][12]|^L\d+/.test(c)) ?? 'A1';
     const venue = cells.find((c) => /(SJT|TT|PRP|SMV|CDMM|GDN|MB)-?\w+/i.test(c)) ?? 'SJT';
     const isLab = courseCode.endsWith('P') || slotCode.startsWith('L');
