@@ -25,8 +25,11 @@ export async function checkHybridUpdates(): Promise<UpdateState> {
     apkReleaseNotes: null,
   };
 
-  // 1. Expo OTA Update Check (only active in compiled EAS builds)
-  if (!__DEV__ && Updates.isEnabled) {
+  // 1. Expo OTA Update Check (only active in compiled EAS builds with real projectId)
+  const easProjectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
+  const updatesConfigured = Boolean(easProjectId && !easProjectId.startsWith('YOUR_'));
+
+  if (!__DEV__ && Updates.isEnabled && updatesConfigured) {
     try {
       const check = await Updates.checkForUpdateAsync();
       if (check.isAvailable) {
@@ -38,15 +41,20 @@ export async function checkHybridUpdates(): Promise<UpdateState> {
     }
   }
 
-  // 2. GitHub Releases version.json Check
+  // 2. GitHub Releases version.json Check (with 4s timeout)
   const githubVersionUrl = Constants.expoConfig?.extra?.githubVersionUrl as
     | string
     | undefined;
   const currentVersion = Constants.expoConfig?.version ?? '1.0.0';
 
   if (githubVersionUrl && !githubVersionUrl.includes('YOUR_GITHUB_USER')) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
     try {
-      const res = await fetch(githubVersionUrl, { cache: 'no-store' });
+      const res = await fetch(githubVersionUrl, {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
       if (res.ok) {
         const data = (await res.json()) as {
           latestVersion?: string;
@@ -64,7 +72,9 @@ export async function checkHybridUpdates(): Promise<UpdateState> {
         }
       }
     } catch {
-      // Offline or unreachable — stay silent
+      // Offline, timeout, or unreachable — stay silent
+    } finally {
+      clearTimeout(timer);
     }
   }
 

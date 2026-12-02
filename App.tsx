@@ -85,33 +85,37 @@ export default function App() {
 
   useEffect(() => {
     void (async () => {
-      const saved = await loadProfileLocally();
-      const today = getTodayIsoDate();
-      if (!saved) {
+      try {
+        const saved = await loadProfileLocally();
+        const today = getTodayIsoDate();
+        if (!saved) {
+          setProfile(createDefaultProfile());
+        } else if (saved.lastActiveDate !== today) {
+          setProfile({
+            ...saved,
+            academicCalendar: saved.academicCalendar ?? MOCK_ACADEMIC_CALENDAR,
+            lastActiveDate: today,
+            stepsToday: 0,
+            stepRewardClaimedToday: false,
+            completedExerciseIdsToday: [],
+            workoutBonusClaimedToday: false,
+            completedRevisionIdsToday: [],
+            loggedMessSlotsToday: [],
+            deepWorkMinutesToday: 0,
+            deepWorkSessionsToday: 0,
+          });
+        } else {
+          setProfile({
+            ...saved,
+            academicCalendar: saved.academicCalendar ?? MOCK_ACADEMIC_CALENDAR,
+          });
+        }
+      } catch {
         setProfile(createDefaultProfile());
-      } else if (saved.lastActiveDate !== today) {
-        setProfile({
-          ...saved,
-          academicCalendar: saved.academicCalendar ?? MOCK_ACADEMIC_CALENDAR,
-          lastActiveDate: today,
-          stepsToday: 0,
-          stepRewardClaimedToday: false,
-          completedExerciseIdsToday: [],
-          workoutBonusClaimedToday: false,
-          completedRevisionIdsToday: [],
-          loggedMessSlotsToday: [],
-          deepWorkMinutesToday: 0,
-          deepWorkSessionsToday: 0,
-        });
-      } else {
-        setProfile({
-          ...saved,
-          academicCalendar: saved.academicCalendar ?? MOCK_ACADEMIC_CALENDAR,
-        });
       }
     })();
 
-    void checkHybridUpdates().then(setUpdateState);
+    void checkHybridUpdates().then(setUpdateState).catch(() => {});
   }, []);
 
   const persistProfile = useCallback((updater: (prev: UserProfile) => UserProfile) => {
