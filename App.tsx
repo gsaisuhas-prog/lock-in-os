@@ -40,11 +40,13 @@ import {
 } from './src/services/firebaseAuth';
 import { subscribeCampusPedometer } from './src/services/sensors';
 import { checkHybridUpdates } from './src/services/updateManager';
+import { startBrownNoise, stopBrownNoise } from './src/services/focusAudio';
 import { AlterEgoHeader } from './src/components/AlterEgoHeader';
 import { UpdateBanner } from './src/components/UpdateBanner';
 import { ExerciseDemoModal } from './src/components/ExerciseDemoModal';
 import { RunTrackerModal } from './src/components/RunTrackerModal';
 import { GmailAuthModal } from './src/components/GmailAuthModal';
+import { GuideModal } from './src/components/GuideModal';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { TasksScreen } from './src/screens/TasksScreen';
 import { TimetableScreen } from './src/screens/TimetableScreen';
@@ -69,6 +71,8 @@ export default function App() {
   const [demoExercise, setDemoExercise] = useState<ExerciseItem | null>(null);
   const [runExercise, setRunExercise] = useState<ExerciseItem | null>(null);
   const [gmailModalOpen, setGmailModalOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [brownNoiseCourse, setBrownNoiseCourse] = useState<string | null>(null);
   const [updateState, setUpdateState] = useState<UpdateState>({
     otaAvailable: false,
     otaChecking: false,
@@ -361,6 +365,19 @@ export default function App() {
     }));
   };
 
+  const handleToggleHomework = useCallback(
+    async (courseCode: string) => {
+      if (brownNoiseCourse === courseCode) {
+        await stopBrownNoise();
+        setBrownNoiseCourse(null);
+      } else {
+        await startBrownNoise();
+        setBrownNoiseCourse(courseCode);
+      }
+    },
+    [brownNoiseCourse]
+  );
+
   const showOnboarding = !profile.onboarded || recalibrating;
 
   return (
@@ -374,6 +391,7 @@ export default function App() {
           <OnboardingScreen
             profile={profile}
             onOpenGmailSync={() => setGmailModalOpen(true)}
+            onOpenGuide={() => setGuideOpen(true)}
             onComplete={(next) => {
               setRecalibrating(false);
               setProfile(next);
@@ -396,12 +414,15 @@ export default function App() {
               }
               onOpenGmailSync={() => setGmailModalOpen(true)}
               onOpenRecalibrate={() => setRecalibrating(true)}
+              onOpenGuide={() => setGuideOpen(true)}
             />
 
             <View style={styles.screenArea}>
               {activeTab === 'TASKS' && (
                 <TasksScreen
                   profile={profile}
+                  brownNoiseCourse={brownNoiseCourse}
+                  onToggleHomework={handleToggleHomework}
                   onToggleExercise={handleToggleExercise}
                   onOpenDemo={(ex) => setDemoExercise(ex)}
                   onOpenRunTracker={(ex) => setRunExercise(ex)}
@@ -551,6 +572,11 @@ export default function App() {
             setProfile(next);
             void saveProfileLocally(next);
           }}
+        />
+
+        <GuideModal
+          visible={guideOpen}
+          onClose={() => setGuideOpen(false)}
         />
       </SafeAreaView>
     </SafeAreaProvider>

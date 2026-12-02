@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { parse } from 'node-html-parser';
 import {
@@ -12,18 +14,35 @@ const KEY_USER = 'lockin_vtop_regno';
 const KEY_PASS = 'lockin_vtop_password';
 
 export async function saveVtopCredentials(regNo: string, password: string): Promise<void> {
-  await SecureStore.setItemAsync(KEY_USER, regNo.trim().toUpperCase());
+  const cleanReg = regNo.trim().toUpperCase();
+  if (Platform.OS === 'web') {
+    await AsyncStorage.setItem(KEY_USER, cleanReg);
+    return;
+  }
+  await SecureStore.setItemAsync(KEY_USER, cleanReg);
   await SecureStore.setItemAsync(KEY_PASS, password);
 }
 
 export async function loadVtopCredentials(): Promise<{ regNo: string; password: string } | null> {
-  const regNo = await SecureStore.getItemAsync(KEY_USER);
-  const password = await SecureStore.getItemAsync(KEY_PASS);
-  if (!regNo || !password) return null;
-  return { regNo, password };
+  if (Platform.OS === 'web') {
+    const regNo = await AsyncStorage.getItem(KEY_USER);
+    return regNo ? { regNo, password: '' } : null;
+  }
+  try {
+    const regNo = await SecureStore.getItemAsync(KEY_USER);
+    const password = await SecureStore.getItemAsync(KEY_PASS);
+    if (!regNo || !password) return null;
+    return { regNo, password };
+  } catch {
+    return null;
+  }
 }
 
 export async function clearVtopCredentials(): Promise<void> {
+  if (Platform.OS === 'web') {
+    await AsyncStorage.removeItem(KEY_USER);
+    return;
+  }
   await SecureStore.deleteItemAsync(KEY_USER);
   await SecureStore.deleteItemAsync(KEY_PASS);
 }

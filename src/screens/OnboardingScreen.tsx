@@ -9,9 +9,10 @@ import {
   View,
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
+import { File } from 'expo-file-system';
 import * as Haptics from 'expo-haptics';
 import {
+  BookOpen,
   Check,
   Cloud,
   Dumbbell,
@@ -52,6 +53,7 @@ interface OnboardingScreenProps {
   profile: UserProfile;
   onComplete: (next: UserProfile) => void;
   onOpenGmailSync: () => void;
+  onOpenGuide: () => void;
 }
 
 const BODY_TIERS: Array<{ id: BodyCompositionTier; label: string; sub: string }> = [
@@ -71,6 +73,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   profile,
   onComplete,
   onOpenGmailSync,
+  onOpenGuide,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [draft, setDraft] = useState<UserProfile>(profile);
@@ -108,7 +111,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
       });
       if (res.canceled || !res.assets?.[0]) return;
       const uri = res.assets[0].uri;
-      const content = await FileSystem.readAsStringAsync(uri);
+      const content = await new File(uri).text();
       const parsed = uri.toLowerCase().endsWith('.ics')
         ? parseIcsTimetable(content)
         : parseCsvTimetable(content);
@@ -213,6 +216,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         >
           <Zap size={14} color={COLORS.cyberCyan} />
           <Text style={styles.shortcutText}>INSTANT PREVIEW</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={onOpenGuide} style={styles.shortcutBtn}>
+          <BookOpen size={14} color={COLORS.cyberCyan} />
+          <Text style={styles.shortcutText}>GUIDE</Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={onOpenGmailSync} style={styles.shortcutBtn}>

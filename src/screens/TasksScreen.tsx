@@ -1,11 +1,12 @@
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, G } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import {
   CheckCircle2,
   Circle as CircleIcon,
   Footprints,
+  Headphones,
   MapPin,
   Play,
   Timer,
@@ -22,6 +23,8 @@ import { AriseBannerSvg, ExerciseSvgIcon } from '../components/HologramPhysiqueV
 
 interface TasksScreenProps {
   profile: UserProfile;
+  brownNoiseCourse: string | null;
+  onToggleHomework: (courseCode: string) => void;
   onToggleExercise: (exercise: ExerciseItem) => void;
   onOpenDemo: (exercise: ExerciseItem) => void;
   onOpenRunTracker: (exercise: ExerciseItem) => void;
@@ -32,6 +35,8 @@ interface TasksScreenProps {
 
 export const TasksScreen: React.FC<TasksScreenProps> = ({
   profile,
+  brownNoiseCourse,
+  onToggleHomework,
   onToggleExercise,
   onOpenDemo,
   onOpenRunTracker,
@@ -172,39 +177,62 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
       <View style={[styles.card, { borderColor: cardBorder }]}>
         <View style={styles.pedHeader}>
           <Text style={styles.cardHeader}>NIGHT REVISION ({todayKey})</Text>
-          <Text style={styles.revWindowBadge}>21:15 – 22:30 WINDOW</Text>
+          <Text style={styles.revWindowBadge}>
+            {brownNoiseCourse ? `BROWN NOISE • ${brownNoiseCourse}` : '21:15 – 22:30 WINDOW'}
+          </Text>
         </View>
-        {revisions.map((rev) => (
-          <View key={rev.id} style={styles.revRow}>
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.selectionAsync();
-                onToggleRevision(rev.id);
-              }}
-              style={styles.revLeft}
-            >
-              {rev.completed ? (
-                <CheckCircle2 size={19} color={COLORS.success} />
-              ) : (
-                <CircleIcon size={19} color={COLORS.textMuted} />
-              )}
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.revCode, rev.completed && styles.exNameDone]}>
-                  {rev.courseCode} • {rev.estimatedMinutes} min timer
-                </Text>
-                <Text style={styles.revPrompt}>{rev.prompt}</Text>
-              </View>
-            </TouchableOpacity>
+        {revisions.map((rev) => {
+          const hwActive = brownNoiseCourse === rev.courseCode;
+          return (
+            <View key={rev.id} style={styles.revRow}>
+              <TouchableOpacity
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  onToggleRevision(rev.id);
+                }}
+                style={styles.revLeft}
+              >
+                {rev.completed ? (
+                  <CheckCircle2 size={19} color={COLORS.success} />
+                ) : (
+                  <CircleIcon size={19} color={COLORS.textMuted} />
+                )}
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.revCode, rev.completed && styles.exNameDone]}>
+                    {rev.courseCode} • {rev.estimatedMinutes} min timer
+                  </Text>
+                  <Text style={styles.revPrompt}>{rev.prompt}</Text>
+                </View>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              onPress={() => onLaunchLockIn(rev.courseCode, rev.estimatedMinutes)}
-              style={styles.miniLockBtn}
-            >
-              <Timer size={12} color={COLORS.cyberCyan} />
-              <Text style={styles.miniLockText}>{rev.estimatedMinutes}M</Text>
-            </TouchableOpacity>
-          </View>
-        ))}
+              <View style={styles.revBtnsCol}>
+                <TouchableOpacity
+                  onPress={() => onLaunchLockIn(rev.courseCode, rev.estimatedMinutes)}
+                  style={styles.miniLockBtn}
+                >
+                  <Timer size={12} color={COLORS.cyberCyan} />
+                  <Text style={styles.miniLockText}>{rev.estimatedMinutes}M</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    onToggleHomework(rev.courseCode);
+                  }}
+                  style={[
+                    styles.miniLockBtn,
+                    hwActive && { backgroundColor: COLORS.cyberCyan, borderColor: COLORS.cyberCyan },
+                  ]}
+                >
+                  <Headphones size={12} color={hwActive ? COLORS.void : COLORS.electricBlue} />
+                  <Text style={[styles.miniLockText, hwActive && { color: COLORS.void }]}>
+                    {hwActive ? 'HW ON' : 'Homework'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })}
       </View>
 
       {/* Nothing-Style Dot-Matrix Campus Pedometer */}
@@ -230,19 +258,19 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
                 strokeWidth="8"
                 fill="none"
               />
-              <Circle
-                cx="52"
-                cy="52"
-                r={ringRadius}
-                stroke={profile.stepsToday >= profile.stepGoal ? COLORS.success : COLORS.cyberCyan}
-                strokeWidth="8"
-                strokeDasharray={`${ringCircumference} ${ringCircumference}`}
-                strokeDashoffset={ringOffset}
-                strokeLinecap="round"
-                rotation="-90"
-                origin="52, 52"
-                fill="none"
-              />
+              <G transform="rotate(-90 52 52)">
+                <Circle
+                  cx="52"
+                  cy="52"
+                  r={ringRadius}
+                  stroke={profile.stepsToday >= profile.stepGoal ? COLORS.success : COLORS.cyberCyan}
+                  strokeWidth="8"
+                  strokeDasharray={`${ringCircumference} ${ringCircumference}`}
+                  strokeDashoffset={ringOffset}
+                  strokeLinecap="round"
+                  fill="none"
+                />
+              </G>
             </Svg>
             <View style={styles.ringCenter}>
               <Text style={styles.ringSteps}>{profile.stepsToday}</Text>
@@ -485,6 +513,10 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.mono,
     fontSize: 10,
     fontWeight: '700',
+  },
+  revBtnsCol: {
+    gap: 5,
+    alignItems: 'flex-end',
   },
   pedHeader: {
     flexDirection: 'row',

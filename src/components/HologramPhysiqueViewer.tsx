@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 import { GLView, ExpoWebGLRenderingContext } from 'expo-gl';
 import * as THREE from 'three';
@@ -30,6 +30,14 @@ export const HologramPhysiqueViewer: React.FC<HologramPhysiqueViewerProps> = ({
   const [svgAngle, setSvgAngle] = useState(0);
   const rotYRef = useRef(0);
   const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, []);
 
   const panResponder = useRef(
     PanResponder.create({

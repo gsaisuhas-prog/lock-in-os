@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Cloud, Flame, Sliders, Wallet, Zap } from 'lucide-react-native';
+import { BookOpen, Cloud, Flame, Sliders, Wallet, Zap } from 'lucide-react-native';
 import { COLORS, FONTS, RADII } from '../theme';
 import { UserProfile } from '../types';
 
@@ -11,6 +11,7 @@ interface AlterEgoHeaderProps {
   onToggleAwaken: () => void;
   onOpenGmailSync: () => void;
   onOpenRecalibrate: () => void;
+  onOpenGuide: () => void;
 }
 
 export const AlterEgoHeader: React.FC<AlterEgoHeaderProps> = ({
@@ -19,6 +20,7 @@ export const AlterEgoHeader: React.FC<AlterEgoHeaderProps> = ({
   onToggleAwaken,
   onOpenGmailSync,
   onOpenRecalibrate,
+  onOpenGuide,
 }) => {
   const awakened = profile.alterEgo.awakened;
   const accent = awakened ? COLORS.cyberCyan : COLORS.electricBlue;
@@ -92,6 +94,18 @@ export const AlterEgoHeader: React.FC<AlterEgoHeaderProps> = ({
         </View>
 
         <View style={styles.actionRow}>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => {
+              Haptics.selectionAsync();
+              onOpenGuide();
+            }}
+            style={styles.iconBtn}
+          >
+            <BookOpen size={13} color={COLORS.cyberCyan} />
+            <Text style={styles.iconBtnText}>GUIDE</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             activeOpacity={0.75}
             onPress={() => {

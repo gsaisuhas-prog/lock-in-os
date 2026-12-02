@@ -7,9 +7,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
-import { setAudioModeAsync } from 'expo-audio';
+import Svg, { Circle, G } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
+import { startBrownNoise, stopBrownNoise } from '../services/focusAudio';
 import {
   CheckCircle2,
   Circle as CircleIcon,
@@ -114,13 +114,9 @@ export const LockInScreen: React.FC<LockInScreenProps> = ({
     const next = !ambientOn;
     setAmbientOn(next);
     if (next) {
-      try {
-        await setAudioModeAsync({
-          playsInSilentMode: true,
-        });
-      } catch {
-        // Non-blocking audio mode setup
-      }
+      await startBrownNoise();
+    } else {
+      await stopBrownNoise();
     }
   };
 
@@ -158,19 +154,19 @@ export const LockInScreen: React.FC<LockInScreenProps> = ({
           strokeWidth="10"
           fill="none"
         />
-        <Circle
-          cx="100"
-          cy="100"
-          r={radius}
-          stroke={COLORS.cyberCyan}
-          strokeWidth="10"
-          strokeDasharray={`${circumference} ${circumference}`}
-          strokeDashoffset={strokeDashoffset}
-          strokeLinecap="round"
-          rotation="-90"
-          origin="100, 100"
-          fill="none"
-        />
+        <G transform="rotate(-90 100 100)">
+          <Circle
+            cx="100"
+            cy="100"
+            r={radius}
+            stroke={COLORS.cyberCyan}
+            strokeWidth="10"
+            strokeDasharray={`${circumference} ${circumference}`}
+            strokeDashoffset={strokeDashoffset}
+            strokeLinecap="round"
+            fill="none"
+          />
+        </G>
       </Svg>
       <View style={styles.ringCenter}>
         <Text style={[styles.timerDigits, fullscreen && { fontSize: 38 }]}>
@@ -293,7 +289,7 @@ export const LockInScreen: React.FC<LockInScreenProps> = ({
         </View>
         {ambientOn && (
           <Text style={styles.ambientNote}>
-            AMBIENT FOCUS AUDIO ARMED // LOW-STIMULATION MODE
+            BROWN NOISE PLAYING // LOW-STIMULATION FOCUS MODE
           </Text>
         )}
       </View>
