@@ -74,6 +74,22 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return result;
 }
 
+function mergeCookies(prev: string, headers: Headers): string {
+  const next = extractSessionCookies(headers);
+  if (!next) return prev;
+  const map = new Map<string, string>();
+  for (const part of `${prev}; ${next}`.split(';')) {
+    const trimmed = part.trim();
+    const eq = trimmed.indexOf('=');
+    if (eq > 0) {
+      map.set(trimmed.slice(0, eq), trimmed.slice(eq + 1));
+    }
+  }
+  return Array.from(map.entries())
+    .map(([k, v]) => `${k}=${v}`)
+    .join('; ');
+}
+
 export async function initVtopCaptchaSession(): Promise<VtopCaptchaSession> {
   const loginPageRes = await fetch(`${VTOP_BASE}/vtop/open/page`, {
     method: 'GET',
@@ -89,8 +105,33 @@ export async function initVtopCaptchaSession(): Promise<VtopCaptchaSession> {
   const html = await loginPageRes.text();
   const root = parse(html);
   const csrfInput = root.querySelector('input[name="_csrf"]');
-  const csrfToken = csrfInput?.getAttribute('value') ?? '';
-  const jsessionId = extractSessionCookies(loginPageRes.headers);
+  let csrfToken = csrfInput?.getAttribute('value') ?? '';
+  let jsessionId = extractSessionCookies(loginPageRes.headers);
+
+  // Initialize VTOP prelogin session state (required before /vtop/login)
+  if (csrfToken) {
+    try {
+      const setupRes = await fetch(`${VTOP_BASE}/vtop/prelogin/setup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36',
+          ...(jsessionId ? { Cookie: jsessionId } : {}),
+        },
+        body: new URLSearchParams({ _csrf: csrfToken, flag: 'VTOP' }).toString(),
+      });
+      jsessionId = mergeCookies(jsessionId, setupRes.headers);
+      if (setupRes.ok) {
+        const setupHtml = await setupRes.text();
+        const setupCsrf = parse(setupHtml)
+          .querySelector('input[name="_csrf"]')
+          ?.getAttribute('value');
+        if (setupCsrf) csrfToken = setupCsrf;
+      }
+    } catch {
+      // Continue to captcha fetch
+    }
+  }
 
   // Extract inline base64 captcha if already present
   const captchaImg = root.querySelector('#captchaBlock img, img[alt*="captcha" i], img[src*="captcha" i]');
@@ -163,23 +204,31 @@ export async function loginAndSyncVtopAcademicData(params: {
     username: regNo.trim().toUpperCase(),
     password,
     captchaStr: captchaText.trim(),
+    gResponse: '',
   });
 
   const authRes = await fetch(`${VTOP_BASE}/vtop/login`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      Cookie: cookieHeader,
+      'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36',
+      ...(cookieHeader ? { Cookie: cookieHeader } : {}),
     },
     body: form.toString(),
   });
 
   const authHtml = await authRes.text();
-  if (authHtml.toLowerCase().includes('invalid captcha') || authHtml.toLowerCase().includes('invalid username')) {
-    throw new Error('VTOP rejected login: invalid credentials or CAPTCHA.');
+  const lowerAuth = authHtml.toLowerCase();
+  if (
+    lowerAuth.includes('invalid captcha') ||
+    lowerAuth.includes('invalid username') ||
+    lowerAuth.includes('vtoploginform') ||
+    lowerAuth.includes('prelogin/setup')
+  ) {
+    throw new Error('VTOP login failed: invalid credentials, CAPTCHA, or session expired. Reload CAPTCHA and retry.');
   }
 
-  const nextCookie = extractSessionCookies(authRes.headers) || cookieHeader;
+  const nextCookie = mergeCookies(cookieHeader, authRes.headers);
   const authRoot = parse(authHtml);
   const activeCsrf =
     authRoot.querySelector('input[name="_csrf"]')?.getAttribute('value') ||
@@ -204,6 +253,7 @@ export async function loginAndSyncVtopAcademicData(params: {
       body: new URLSearchParams({
         _csrf: activeCsrf,
         authorizedID: regNo.trim().toUpperCase(),
+        verifyMenu: 'true',
       }).toString(),
     });
     if (ttPageRes.ok) {
