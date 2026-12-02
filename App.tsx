@@ -7,7 +7,11 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
   Calendar,
@@ -62,8 +66,47 @@ const TABS: Array<{ key: TabKey; label: string; Icon: typeof CheckSquare }> = [
   { key: 'TRAIN', label: 'TRAIN', Icon: Dumbbell },
 ];
 
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <View style={styles.loadingRoot}>
+          <Text style={[styles.loadingText, { fontSize: 15, fontWeight: '800' }]}>
+            LOCK-IN // OS RECOVERY
+          </Text>
+          <Text style={{ color: '#A1A1AA', fontSize: 12, textAlign: 'center', paddingHorizontal: 24 }}>
+            {this.state.error.message}
+          </Text>
+          <TouchableOpacity
+            onPress={() => this.setState({ error: null })}
+            style={{
+              backgroundColor: COLORS.cyberCyan,
+              paddingHorizontal: 18,
+              paddingVertical: 10,
+              borderRadius: 12,
+              marginTop: 8,
+            }}
+          >
+            <Text style={{ color: COLORS.void, fontWeight: '800' }}>RETRY</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profile, setProfile] = useState<UserProfile>(() => createDefaultProfile());
   const [activeTab, setActiveTab] = useState<TabKey>('TASKS');
   const [recalibrating, setRecalibrating] = useState(false);
   const [lockInSubject, setLockInSubject] = useState<string | null>(null);
@@ -176,17 +219,6 @@ export default function App() {
     const base = 45 + stepRatio * 20 + workoutRatio * 20 + focusRatio * 15;
     return Math.min(100, Math.round(base));
   }, [profile]);
-
-  if (!profile) {
-    return (
-      <SafeAreaProvider>
-        <SafeAreaView style={styles.loadingRoot}>
-          <ActivityIndicator size="large" color={COLORS.cyberCyan} />
-          <Text style={styles.loadingText}>BOOTING LOCK-IN // OS...</Text>
-        </SafeAreaView>
-      </SafeAreaProvider>
-    );
-  }
 
   const handleToggleExercise = (ex: ExerciseItem) => {
     persistProfile((prev) => {
@@ -385,8 +417,9 @@ export default function App() {
   const showOnboarding = !profile.onboarded || recalibrating;
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+    <AppErrorBoundary>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <StatusBar style="light" />
 
         <UpdateBanner updateState={updateState} />
@@ -582,8 +615,9 @@ export default function App() {
           visible={guideOpen}
           onClose={() => setGuideOpen(false)}
         />
-      </SafeAreaView>
-    </SafeAreaProvider>
+        </SafeAreaView>
+      </SafeAreaProvider>
+    </AppErrorBoundary>
   );
 }
 

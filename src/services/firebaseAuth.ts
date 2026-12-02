@@ -1,8 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
-import { getFirestore, doc, getDoc, setDoc } from 'firebase/firestore';
+import type { FirebaseApp } from 'firebase/app';
 import { UserProfile } from '../types';
 
 const STORAGE_KEY = 'lockin_os_profile_v1';
@@ -24,8 +23,9 @@ export function isFirebaseConfigured(): boolean {
   return !FIREBASE_CONFIG.apiKey.startsWith('YOUR_');
 }
 
-function getFirebaseApp(): FirebaseApp | null {
+async function getFirebaseApp(): Promise<FirebaseApp | null> {
   if (!isFirebaseConfigured()) return null;
+  const { initializeApp, getApps } = await import('firebase/app');
   if (getApps().length > 0) return getApps()[0];
   return initializeApp(FIREBASE_CONFIG);
 }
@@ -61,7 +61,7 @@ export async function syncProfileToCloud(
     };
   }
 
-  const app = getFirebaseApp();
+  const app = await getFirebaseApp();
   if (!app) {
     return {
       synced: false,
@@ -72,6 +72,7 @@ export async function syncProfileToCloud(
   }
 
   try {
+    const { getFirestore, doc, setDoc } = await import('firebase/firestore');
     const db = getFirestore(app);
     const ref = doc(db, 'lockin_profiles', gmailToDocId(profile.gmail));
     await setDoc(ref, { ...profile, updatedAt: new Date().toISOString() }, { merge: true });
@@ -93,9 +94,10 @@ export async function syncProfileToCloud(
 export async function pullProfileFromCloud(
   gmail: string
 ): Promise<UserProfile | null> {
-  const app = getFirebaseApp();
+  const app = await getFirebaseApp();
   if (!app) return null;
   try {
+    const { getFirestore, doc, getDoc } = await import('firebase/firestore');
     const db = getFirestore(app);
     const ref = doc(db, 'lockin_profiles', gmailToDocId(gmail));
     const snap = await getDoc(ref);
