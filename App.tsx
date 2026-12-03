@@ -414,6 +414,21 @@ export default function App() {
     [brownNoiseCourse]
   );
 
+  const handleSaveHomework = useCallback(
+    (courseCode: string, note: string, endDate: string) => {
+      persistProfile((prev) => {
+        const nextMap = { ...(prev.homeworkByCourse ?? {}) };
+        if (!note) {
+          delete nextMap[courseCode];
+        } else {
+          nextMap[courseCode] = { note, endDate };
+        }
+        return { ...prev, homeworkByCourse: nextMap };
+      });
+    },
+    [persistProfile]
+  );
+
   const showOnboarding = !profile.onboarded || recalibrating;
 
   return (
@@ -460,6 +475,7 @@ export default function App() {
                   profile={profile}
                   brownNoiseCourse={brownNoiseCourse}
                   onToggleHomework={handleToggleHomework}
+                  onSaveHomework={handleSaveHomework}
                   onToggleExercise={handleToggleExercise}
                   onOpenDemo={(ex) => setDemoExercise(ex)}
                   onOpenRunTracker={(ex) => setRunExercise(ex)}

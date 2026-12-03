@@ -14,197 +14,84 @@ import {
   WorkoutPlan,
 } from '../types';
 
+export const DEFAULT_STUDENT_NAME = 'GUNDALA SAI SUHAS';
+export const DEFAULT_REG_NO = '26BIT0174';
+
 export const MOCK_ACADEMIC_CALENDAR: AcademicCalendarEvent[] = [
-  {
-    id: 'cal-1',
-    date: '2026-12-05',
-    title: 'Saturday — Monday Day Order',
-    type: 'DAY_ORDER',
-    dayOrder: 'MON',
-  },
-  {
-    id: 'cal-2',
-    date: '2026-12-12',
-    title: 'Second Saturday — No Instructional Day',
-    type: 'HOLIDAY',
-    dayOrder: 'OFF',
-  },
-  {
-    id: 'cal-3',
-    date: '2026-12-19',
-    title: 'Saturday — Wednesday Day Order',
-    type: 'DAY_ORDER',
-    dayOrder: 'WED',
-  },
-  {
-    id: 'cal-4',
-    date: '2026-12-25',
-    title: 'Christmas Holiday',
-    type: 'HOLIDAY',
-    dayOrder: 'OFF',
-  },
-  {
-    id: 'cal-5',
-    date: '2027-01-14',
-    title: 'Pongal / Makar Sankranti Break',
-    type: 'HOLIDAY',
-    dayOrder: 'OFF',
-  },
+  { id: 'cal-sat-1', date: '2026-12-05', title: 'Saturday — Monday Day Order', type: 'DAY_ORDER', dayOrder: 'MON' },
+  { id: 'cal-sat-2', date: '2026-12-12', title: 'Saturday — Friday Day Order', type: 'DAY_ORDER', dayOrder: 'FRI' },
+  { id: 'cal-sat-3', date: '2026-12-19', title: 'Saturday — Wednesday Day Order', type: 'DAY_ORDER', dayOrder: 'WED' },
+  { id: 'cal-hol-1', date: '2026-12-20', title: 'Winter Vacation (Dec 20 – Jan 03)', type: 'HOLIDAY', dayOrder: 'OFF' },
+  { id: 'cal-sat-4', date: '2027-01-09', title: 'Saturday — Friday Day Order', type: 'DAY_ORDER', dayOrder: 'FRI' },
+  { id: 'cal-hol-2', date: '2027-01-15', title: 'Pongal Holidays (Jan 15 – Jan 17)', type: 'HOLIDAY', dayOrder: 'OFF' },
+  { id: 'cal-hol-3', date: '2027-01-22', title: 'Thai Poosam Holiday', type: 'HOLIDAY', dayOrder: 'OFF' },
+  { id: 'cal-exm-1', date: '2027-01-24', title: 'CAT - I Exams (Jan 24–25, 27–31)', type: 'EXAM' },
+  { id: 'cal-hol-4', date: '2027-01-26', title: 'Republic Day Holiday', type: 'HOLIDAY', dayOrder: 'OFF' },
+  { id: 'cal-hol-5', date: '2027-02-11', title: 'Riviera 2027 (No Instructional Day)', type: 'HOLIDAY', dayOrder: 'OFF' },
+  { id: 'cal-exm-2', date: '2027-03-07', title: 'CAT - II Exams (Mar 07–09, 11–14)', type: 'EXAM' },
+  { id: 'cal-hol-6', date: '2027-03-10', title: 'Ramzan Holiday', type: 'HOLIDAY', dayOrder: 'OFF' },
+  { id: 'cal-sat-5', date: '2027-03-20', title: 'Saturday — Friday Day Order', type: 'DAY_ORDER', dayOrder: 'FRI' },
+  { id: 'cal-hol-7', date: '2027-03-22', title: 'Holi Holiday', type: 'HOLIDAY', dayOrder: 'OFF' },
+  { id: 'cal-hol-8', date: '2027-03-26', title: 'Good Friday (No Instructional Day)', type: 'HOLIDAY', dayOrder: 'OFF' },
+  { id: 'cal-hol-9', date: '2027-04-07', title: "Telugu New Year's Day", type: 'HOLIDAY', dayOrder: 'OFF' },
+  { id: 'cal-hol-10', date: '2027-04-14', title: "Tamil New Year's Day", type: 'HOLIDAY', dayOrder: 'OFF' },
+  { id: 'cal-end-1', date: '2027-04-16', title: 'Last Instructional Day (WINSEM2026-27)', type: 'INSTRUCTIONAL' },
 ];
 
 export function getNextSaturdayOrderFromCalendar(
   calendar: AcademicCalendarEvent[]
 ): SaturdayDayOrder {
-  const dayOrderEvent = calendar.find(
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const upcoming = calendar.find(
+    (e) =>
+      e.type === 'DAY_ORDER' &&
+      e.dayOrder &&
+      e.dayOrder !== 'OFF' &&
+      e.date >= todayIso
+  );
+  const fallback = calendar.find(
     (e) => e.type === 'DAY_ORDER' && e.dayOrder && e.dayOrder !== 'OFF'
   );
-  return dayOrderEvent?.dayOrder ?? 'OFF';
+  return upcoming?.dayOrder ?? fallback?.dayOrder ?? 'OFF';
 }
 
 export const MOCK_VIT_TIMETABLE: TimetableSlot[] = [
-  {
-    id: 'mon-1',
-    day: 'MON',
-    courseCode: 'BCSE202L',
-    courseTitle: 'Data Structures & Algorithms',
-    slotCode: 'A1',
-    venue: 'SJT-304',
-    startTime: '08:00',
-    endTime: '08:50',
-    type: 'THEORY',
-  },
-  {
-    id: 'mon-2',
-    day: 'MON',
-    courseCode: 'BMAT202L',
-    courseTitle: 'Probability & Statistics',
-    slotCode: 'F1',
-    venue: 'TT-412',
-    startTime: '09:00',
-    endTime: '09:50',
-    type: 'THEORY',
-  },
-  {
-    id: 'mon-3',
-    day: 'MON',
-    courseCode: 'BCSE202P',
-    courseTitle: 'DSA Lab',
-    slotCode: 'L31+L32',
-    venue: 'SJT-G14',
-    startTime: '14:00',
-    endTime: '15:40',
-    type: 'LAB',
-  },
-  {
-    id: 'tue-1',
-    day: 'TUE',
-    courseCode: 'BCSE301L',
-    courseTitle: 'Software Engineering',
-    slotCode: 'B1',
-    venue: 'PRP-108',
-    startTime: '08:00',
-    endTime: '08:50',
-    type: 'THEORY',
-  },
-  {
-    id: 'tue-2',
-    day: 'TUE',
-    courseCode: 'BECE204L',
-    courseTitle: 'Microprocessors & Interfacing',
-    slotCode: 'G1',
-    venue: 'TT-205',
-    startTime: '10:00',
-    endTime: '10:50',
-    type: 'THEORY',
-  },
-  {
-    id: 'tue-3',
-    day: 'TUE',
-    courseCode: 'BECE204P',
-    courseTitle: 'Microprocessors Lab',
-    slotCode: 'L39+L40',
-    venue: 'TT-518',
-    startTime: '15:50',
-    endTime: '17:30',
-    type: 'LAB',
-  },
-  {
-    id: 'wed-1',
-    day: 'WED',
-    courseCode: 'BCSE202L',
-    courseTitle: 'Data Structures & Algorithms',
-    slotCode: 'A1',
-    venue: 'SJT-304',
-    startTime: '09:00',
-    endTime: '09:50',
-    type: 'THEORY',
-  },
-  {
-    id: 'wed-2',
-    day: 'WED',
-    courseCode: 'BSTS201P',
-    courseTitle: 'Qualitative Skills Practice',
-    slotCode: 'C1',
-    venue: 'PRP-214',
-    startTime: '11:00',
-    endTime: '11:50',
-    type: 'THEORY',
-  },
-  {
-    id: 'thu-1',
-    day: 'THU',
-    courseCode: 'BMAT202L',
-    courseTitle: 'Probability & Statistics',
-    slotCode: 'F1',
-    venue: 'TT-412',
-    startTime: '08:00',
-    endTime: '08:50',
-    type: 'THEORY',
-  },
-  {
-    id: 'thu-2',
-    day: 'THU',
-    courseCode: 'BCSE301L',
-    courseTitle: 'Software Engineering',
-    slotCode: 'B1',
-    venue: 'PRP-108',
-    startTime: '09:00',
-    endTime: '09:50',
-    type: 'THEORY',
-  },
-  {
-    id: 'thu-3',
-    day: 'THU',
-    courseCode: 'BCSE301P',
-    courseTitle: 'Software Engineering Lab',
-    slotCode: 'L45+L46',
-    venue: 'SJT-212',
-    startTime: '14:00',
-    endTime: '17:30',
-    type: 'LAB',
-  },
-  {
-    id: 'fri-1',
-    day: 'FRI',
-    courseCode: 'BECE204L',
-    courseTitle: 'Microprocessors & Interfacing',
-    slotCode: 'G1',
-    venue: 'TT-205',
-    startTime: '10:00',
-    endTime: '10:50',
-    type: 'THEORY',
-  },
-  {
-    id: 'fri-2',
-    day: 'FRI',
-    courseCode: 'BSTS201P',
-    courseTitle: 'Qualitative Skills Practice',
-    slotCode: 'C1',
-    venue: 'PRP-214',
-    startTime: '11:00',
-    endTime: '11:50',
-    type: 'THEORY',
-  },
+  // MONDAY
+  { id: 'mon-1', day: 'MON', courseCode: 'BACSE104', courseTitle: 'Structured & OOP', slotCode: 'A1', venue: 'SJT715', startTime: '08:00', endTime: '08:50', type: 'THEORY' },
+  { id: 'mon-2', day: 'MON', courseCode: 'BAITE102', courseTitle: 'Data Structures & Algorithms', slotCode: 'F1', venue: 'SJT803', startTime: '09:00', endTime: '09:50', type: 'THEORY' },
+  { id: 'mon-3', day: 'MON', courseCode: 'BAMAT207', courseTitle: 'Probability & Statistics', slotCode: 'D1', venue: 'PRP230', startTime: '10:00', endTime: '10:50', type: 'THEORY' },
+  { id: 'mon-4', day: 'MON', courseCode: 'BAITE101', courseTitle: 'Digital Logic & Comp Org', slotCode: 'TB1', venue: 'SJT825', startTime: '11:00', endTime: '11:50', type: 'THEORY' },
+  { id: 'mon-5', day: 'MON', courseCode: 'BACSE104', courseTitle: 'Structured & OOP Lab', slotCode: 'L35', venue: 'SJTG20', startTime: '17:40', endTime: '18:30', type: 'LAB' },
+  { id: 'mon-6', day: 'MON', courseCode: 'BACSE104', courseTitle: 'Structured & OOP Lab', slotCode: 'L36', venue: 'SJTG20', startTime: '18:31', endTime: '19:20', type: 'LAB' },
+  // TUESDAY
+  { id: 'tue-1', day: 'TUE', courseCode: 'BAITE101', courseTitle: 'Digital Logic & Comp Org', slotCode: 'B1', venue: 'SJT825', startTime: '08:00', endTime: '08:50', type: 'THEORY' },
+  { id: 'tue-2', day: 'TUE', courseCode: 'BAITE103', courseTitle: 'Principles of Software Engg', slotCode: 'E1', venue: 'SJT807', startTime: '10:00', endTime: '10:50', type: 'THEORY' },
+  { id: 'tue-3', day: 'TUE', courseCode: 'BACHY105', courseTitle: 'Applied Chemistry', slotCode: 'TC1', venue: 'PRP425', startTime: '11:00', endTime: '11:50', type: 'THEORY' },
+  { id: 'tue-4', day: 'TUE', courseCode: 'BACSE104', courseTitle: 'Structured & OOP Lab', slotCode: 'L37', venue: 'SJTG20', startTime: '14:00', endTime: '14:50', type: 'LAB' },
+  { id: 'tue-5', day: 'TUE', courseCode: 'BACSE104', courseTitle: 'Structured & OOP Lab', slotCode: 'L38', venue: 'SJTG20', startTime: '14:51', endTime: '15:40', type: 'LAB' },
+  { id: 'tue-6', day: 'TUE', courseCode: 'BAITE102', courseTitle: 'DSA Lab', slotCode: 'L39', venue: 'SJTG20', startTime: '15:51', endTime: '16:40', type: 'LAB' },
+  { id: 'tue-7', day: 'TUE', courseCode: 'BAITE102', courseTitle: 'DSA Lab', slotCode: 'L40', venue: 'SJTG20', startTime: '16:41', endTime: '17:30', type: 'LAB' },
+  // WEDNESDAY
+  { id: 'wed-1', day: 'WED', courseCode: 'BACHY105', courseTitle: 'Applied Chemistry', slotCode: 'C1', venue: 'PRP425', startTime: '08:00', endTime: '08:50', type: 'THEORY' },
+  { id: 'wed-2', day: 'WED', courseCode: 'BACSE104', courseTitle: 'Structured & OOP', slotCode: 'A1', venue: 'SJT715', startTime: '09:00', endTime: '09:50', type: 'THEORY' },
+  { id: 'wed-3', day: 'WED', courseCode: 'BAITE102', courseTitle: 'Data Structures & Algorithms', slotCode: 'F1', venue: 'SJT803', startTime: '10:00', endTime: '10:50', type: 'THEORY' },
+  { id: 'wed-4', day: 'WED', courseCode: 'BAMAT207', courseTitle: 'Prob & Stats Lab', slotCode: 'L43', venue: 'PRP119', startTime: '14:00', endTime: '14:50', type: 'LAB' },
+  { id: 'wed-5', day: 'WED', courseCode: 'BAMAT207', courseTitle: 'Prob & Stats Lab', slotCode: 'L44', venue: 'PRP119', startTime: '14:51', endTime: '15:40', type: 'LAB' },
+  { id: 'wed-6', day: 'WED', courseCode: 'BAITE103', courseTitle: 'Software Engg Lab', slotCode: 'L45', venue: 'SJTG19', startTime: '15:51', endTime: '16:40', type: 'LAB' },
+  { id: 'wed-7', day: 'WED', courseCode: 'BAITE103', courseTitle: 'Software Engg Lab', slotCode: 'L46', venue: 'SJTG19', startTime: '16:41', endTime: '17:30', type: 'LAB' },
+  // THURSDAY
+  { id: 'thu-1', day: 'THU', courseCode: 'BAMAT207', courseTitle: 'Probability & Statistics', slotCode: 'D1', venue: 'PRP230', startTime: '08:00', endTime: '08:50', type: 'THEORY' },
+  { id: 'thu-2', day: 'THU', courseCode: 'BAITE101', courseTitle: 'Digital Logic & Comp Org', slotCode: 'B1', venue: 'SJT825', startTime: '09:00', endTime: '09:50', type: 'THEORY' },
+  { id: 'thu-3', day: 'THU', courseCode: 'BAITE103', courseTitle: 'Principles of Software Engg', slotCode: 'TE1', venue: 'SJT807', startTime: '11:00', endTime: '11:50', type: 'THEORY' },
+  { id: 'thu-4', day: 'THU', courseCode: 'BACHY105', courseTitle: 'Applied Chemistry Lab', slotCode: 'L49', venue: 'PRP408A', startTime: '14:00', endTime: '14:50', type: 'LAB' },
+  { id: 'thu-5', day: 'THU', courseCode: 'BACHY105', courseTitle: 'Applied Chemistry Lab', slotCode: 'L50', venue: 'PRP408A', startTime: '14:51', endTime: '15:40', type: 'LAB' },
+  // FRIDAY
+  { id: 'fri-1', day: 'FRI', courseCode: 'BAITE103', courseTitle: 'Principles of Software Engg', slotCode: 'E1', venue: 'SJT807', startTime: '08:00', endTime: '08:50', type: 'THEORY' },
+  { id: 'fri-2', day: 'FRI', courseCode: 'BACHY105', courseTitle: 'Applied Chemistry', slotCode: 'C1', venue: 'PRP425', startTime: '09:00', endTime: '09:50', type: 'THEORY' },
+  { id: 'fri-3', day: 'FRI', courseCode: 'BAITE102', courseTitle: 'Data Structures & Algorithms', slotCode: 'TF1', venue: 'SJT803', startTime: '11:00', endTime: '11:50', type: 'THEORY' },
+  { id: 'fri-4', day: 'FRI', courseCode: 'BAMAT207', courseTitle: 'Probability & Statistics', slotCode: 'TD1', venue: 'PRP230', startTime: '12:00', endTime: '12:50', type: 'THEORY' },
+  { id: 'fri-5', day: 'FRI', courseCode: 'BAITE101', courseTitle: 'Digital Logic Lab', slotCode: 'L55', venue: 'SJT212', startTime: '14:00', endTime: '14:50', type: 'LAB' },
+  { id: 'fri-6', day: 'FRI', courseCode: 'BAITE101', courseTitle: 'Digital Logic Lab', slotCode: 'L56', venue: 'SJT212', startTime: '14:51', endTime: '15:40', type: 'LAB' },
 ];
 
 export function getTodayDayKey(date = new Date()): DayKey {
@@ -1087,6 +974,7 @@ export function createDefaultProfile(): UserProfile {
   const today = getTodayIsoDate();
   return {
     onboarded: false,
+    studentName: DEFAULT_STUDENT_NAME,
     gmail: null,
     alterEgo: {
       codename: 'ROOT // KERNEL',
@@ -1115,6 +1003,7 @@ export function createDefaultProfile(): UserProfile {
     completedExerciseIdsToday: [],
     workoutBonusClaimedToday: false,
     completedRevisionIdsToday: [],
+    homeworkByCourse: {},
     loggedMessSlotsToday: [],
     walletPoints: 150,
     walletTransactions: [

@@ -37,7 +37,12 @@ import {
 } from '../types';
 import {
   analyzeDayGaps,
+  DEFAULT_REG_NO,
+  DEFAULT_STUDENT_NAME,
   getDayClasses,
+  getNextSaturdayOrderFromCalendar,
+  MOCK_ACADEMIC_CALENDAR,
+  MOCK_VIT_TIMETABLE,
   parseCsvTimetable,
   parseIcsTimetable,
   parsePastedVtopTimetable,
@@ -178,6 +183,21 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     setVtopBusy(false);
   };
 
+  const handleUseDefaultSchedule = () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setDraft((d) => ({
+      ...d,
+      studentName: DEFAULT_STUDENT_NAME,
+      timetable: MOCK_VIT_TIMETABLE,
+      academicCalendar: MOCK_ACADEMIC_CALENDAR,
+      saturdayDayOrder: getNextSaturdayOrderFromCalendar(MOCK_ACADEMIC_CALENDAR),
+    }));
+    setRegNo(DEFAULT_REG_NO);
+    setVtopStatus(
+      `Loaded Default VIT schedule for ${DEFAULT_STUDENT_NAME} (${MOCK_VIT_TIMETABLE.length} slots + full WINSEM2026-27 calendar).`
+    );
+  };
+
   const handleApplyPastedTimetable = () => {
     const parsed = parsePastedVtopTimetable(pastedText);
     if (parsed.length === 0) {
@@ -279,19 +299,26 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Class Timetable</Text>
             <Text style={styles.cardSub}>
-              {draft.timetable.length} sample VIT classes loaded ({mondayGap.recommendedWindow} open). Import your own .ics or .csv file anytime, or edit classes later in the Timetable tab.
+              {draft.studentName ? `${draft.studentName} • ` : ''}
+              {draft.timetable.length} classes loaded ({mondayGap.recommendedWindow} open). Tap Default to auto-arrange your full WINSEM2026-27 schedule, Saturday day orders, and holidays.
             </Text>
             <View style={styles.rowBtns}>
+              <TouchableOpacity
+                onPress={handleUseDefaultSchedule}
+                style={[styles.outlineBtn, { flex: 1, borderColor: COLORS.cyberCyan }]}
+              >
+                <Text style={styles.outlineBtnText}>Default</Text>
+              </TouchableOpacity>
               <TouchableOpacity onPress={handleImportFile} style={[styles.outlineBtn, { flex: 1 }]}>
                 <FileUp size={14} color={COLORS.cyberCyan} />
-                <Text style={styles.outlineBtnText}>Import .ics / .csv</Text>
+                <Text style={styles.outlineBtnText}>.ics / .csv</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => setShowPasteBox((s) => !s)}
                 style={[styles.outlineBtn, { flex: 1 }]}
               >
                 <Text style={styles.outlineBtnText}>
-                  {showPasteBox ? 'Hide Paste' : 'Paste VTOP Table'}
+                  {showPasteBox ? 'Hide' : 'Paste'}
                 </Text>
               </TouchableOpacity>
             </View>

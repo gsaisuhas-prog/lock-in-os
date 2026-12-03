@@ -1,8 +1,17 @@
-import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import {
+  Calendar,
   CheckCircle2,
   Circle as CircleIcon,
   Footprints,
@@ -10,6 +19,7 @@ import {
   MapPin,
   Play,
   Timer,
+  X,
   Zap,
 } from 'lucide-react-native';
 import { COLORS, FONTS, RADII, getHunterRank, getHunterRankColor } from '../theme';
@@ -25,6 +35,7 @@ interface TasksScreenProps {
   profile: UserProfile;
   brownNoiseCourse: string | null;
   onToggleHomework: (courseCode: string) => void;
+  onSaveHomework: (courseCode: string, note: string, endDate: string) => void;
   onToggleExercise: (exercise: ExerciseItem) => void;
   onOpenDemo: (exercise: ExerciseItem) => void;
   onOpenRunTracker: (exercise: ExerciseItem) => void;
@@ -37,6 +48,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
   profile,
   brownNoiseCourse,
   onToggleHomework,
+  onSaveHomework,
   onToggleExercise,
   onOpenDemo,
   onOpenRunTracker,
@@ -44,6 +56,10 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
   onLaunchLockIn,
   onAddSimulatedSteps,
 }) => {
+  const [editingHwCourse, setEditingHwCourse] = useState<string | null>(null);
+  const [hwNoteInput, setHwNoteInput] = useState('');
+  const [hwDateInput, setHwDateInput] = useState('');
+
   const todayKey = getTodayDayKey();
   const workout = useMemo(() => generateBlendedWorkout(profile, todayKey), [profile, todayKey]);
   const revisions = useMemo(() => generateNightRevision(profile, todayKey), [profile, todayKey]);
@@ -183,6 +199,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
         </View>
         {revisions.map((rev) => {
           const hwActive = brownNoiseCourse === rev.courseCode;
+          const savedHw = profile.homeworkByCourse?.[rev.courseCode];
           return (
             <View key={rev.id} style={styles.revRow}>
               <TouchableOpacity
@@ -202,6 +219,11 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
                     {rev.courseCode} • {rev.estimatedMinutes} min timer
                   </Text>
                   <Text style={styles.revPrompt}>{rev.prompt}</Text>
+                  {savedHw?.note ? (
+                    <Text style={styles.hwSavedText}>
+                      HW: {savedHw.note} {savedHw.endDate ? `• Due ${savedHw.endDate}` : ''}
+                    </Text>
+                  ) : null}
                 </View>
               </TouchableOpacity>
 
@@ -226,8 +248,21 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
                 >
                   <Headphones size={12} color={hwActive ? COLORS.void : COLORS.electricBlue} />
                   <Text style={[styles.miniLockText, hwActive && { color: COLORS.void }]}>
-                    {hwActive ? 'HW ON' : 'Homework'}
+                    {hwActive ? 'HW ON' : 'Noise'}
                   </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setEditingHwCourse(rev.courseCode);
+                    setHwNoteInput(savedHw?.note ?? '');
+                    setHwDateInput(savedHw?.endDate ?? new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10));
+                  }}
+                  style={styles.miniLockBtn}
+                >
+                  <Calendar size={11} color={COLORS.textSecondary} />
+                  <Text style={styles.miniLockText}>{savedHw?.note ? 'Edit HW' : 'Add HW'}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -290,6 +325,65 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
           </View>
         </View>
       </View>
+
+      {/* Homework & End Date Editor Modal */}
+      <Modal
+        visible={Boolean(editingHwCourse)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditingHwCourse(null)}
+      >
+        <View style={styles.hwBackdrop}>
+          <View style={styles.hwModal}>
+            <View style={styles.pedHeader}>
+              <Text style={styles.cardHeader}>
+                HOMEWORK // {editingHwCourse}
+              </Text>
+              <TouchableOpacity onPress={() => setEditingHwCourse(null)}>
+                <X size={18} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              value={hwNoteInput}
+              onChangeText={setHwNoteInput}
+              placeholder="Today's homework (e.g. Finish Lab 3 & Q1-Q5)"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.hwInput}
+            />
+            <TextInput
+              value={hwDateInput}
+              onChangeText={setHwDateInput}
+              placeholder="End date (YYYY-MM-DD, e.g. 2026-12-06)"
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.hwInput}
+            />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  if (editingHwCourse) {
+                    onSaveHomework(editingHwCourse, '', '');
+                  }
+                  setEditingHwCourse(null);
+                }}
+                style={styles.hwClearBtn}
+              >
+                <Text style={styles.hwClearText}>CLEAR</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  if (editingHwCourse) {
+                    onSaveHomework(editingHwCourse, hwNoteInput.trim(), hwDateInput.trim());
+                  }
+                  setEditingHwCourse(null);
+                }}
+                style={styles.hwSaveBtn}
+              >
+                <Text style={styles.hwSaveText}>SAVE HOMEWORK</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 };
@@ -517,6 +611,62 @@ const styles = StyleSheet.create({
   revBtnsCol: {
     gap: 5,
     alignItems: 'flex-end',
+  },
+  hwSavedText: {
+    color: COLORS.cyberCyan,
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  hwBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.78)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  hwModal: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.card,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    padding: 16,
+    gap: 10,
+  },
+  hwInput: {
+    backgroundColor: COLORS.elevated,
+    borderRadius: RADII.input,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    color: COLORS.textPrimary,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+  },
+  hwClearBtn: {
+    flex: 1,
+    backgroundColor: COLORS.elevated,
+    borderRadius: RADII.button,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  hwClearText: {
+    color: COLORS.textSecondary,
+    fontFamily: FONTS.mono,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  hwSaveBtn: {
+    flex: 2,
+    backgroundColor: COLORS.cyberCyan,
+    borderRadius: RADII.button,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  hwSaveText: {
+    color: COLORS.void,
+    fontFamily: FONTS.mono,
+    fontSize: 11,
+    fontWeight: '800',
   },
   pedHeader: {
     flexDirection: 'row',

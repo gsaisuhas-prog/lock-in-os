@@ -82,6 +82,11 @@ export interface RevisionTask {
   completed: boolean;
 }
 
+export interface HomeworkEntry {
+  note: string;
+  endDate: string;
+}
+
 export interface WalletTransaction {
   id: string;
   label: string;
@@ -125,6 +130,7 @@ export interface BiometricProfile {
 
 export interface UserProfile {
   onboarded: boolean;
+  studentName?: string;
   gmail: string | null;
   alterEgo: AlterEgoConfig;
   biometrics: BiometricProfile;
@@ -142,6 +148,7 @@ export interface UserProfile {
   completedExerciseIdsToday: string[];
   workoutBonusClaimedToday: boolean;
   completedRevisionIdsToday: string[];
+  homeworkByCourse?: Record<string, HomeworkEntry>;
   loggedMessSlotsToday: string[];
   walletPoints: number;
   walletTransactions: WalletTransaction[];
