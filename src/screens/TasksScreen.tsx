@@ -620,7 +620,7 @@ const styles = StyleSheet.create({
   },
   hwBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.78)',
+    backgroundColor: 'rgba(0,0,0,0.88)',
     justifyContent: 'center',
     padding: 20,
   },

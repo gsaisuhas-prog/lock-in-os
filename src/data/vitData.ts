@@ -708,8 +708,11 @@ export function generateBlendedWorkout(
     });
   }
 
-  // Trim 1 auxiliary movement on busy lab days so it stays realistic
-  const finalExercises = gap.isBusyLabDay ? exercises.slice(0, 5) : exercises;
+  // Trim 1 auxiliary movement on busy lab days while always preserving the conditioning/run finisher
+  const finalExercises =
+    gap.isBusyLabDay && exercises.length > 5
+      ? [...exercises.slice(0, 4), exercises[exercises.length - 1]]
+      : exercises;
 
   let bannerTheme: WorkoutPlan['bannerTheme'] = 'HOSTEL';
   if (profile.alterEgo.awakened) bannerTheme = 'AWAKENED';
