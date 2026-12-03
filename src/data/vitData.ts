@@ -1006,7 +1006,7 @@ export function createDefaultProfile(): UserProfile {
     completedExerciseIdsToday: [],
     workoutBonusClaimedToday: false,
     completedRevisionIdsToday: [],
-    homeworkByCourse: {},
+    homeworkList: [],
     loggedMessSlotsToday: [],
     walletPoints: 150,
     walletTransactions: [

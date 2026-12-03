@@ -82,9 +82,12 @@ export interface RevisionTask {
   completed: boolean;
 }
 
-export interface HomeworkEntry {
+export interface HomeworkTask {
+  id: string;
+  courseCode: string;
   note: string;
   endDate: string;
+  completed: boolean;
 }
 
 export interface WalletTransaction {
@@ -148,7 +151,7 @@ export interface UserProfile {
   completedExerciseIdsToday: string[];
   workoutBonusClaimedToday: boolean;
   completedRevisionIdsToday: string[];
-  homeworkByCourse?: Record<string, HomeworkEntry>;
+  homeworkList?: HomeworkTask[];
   loggedMessSlotsToday: string[];
   walletPoints: number;
   walletTransactions: WalletTransaction[];

@@ -23,6 +23,7 @@ import {
 import { COLORS, FONTS } from './src/theme';
 import {
   ExerciseItem,
+  HomeworkTask,
   SaturdayDayOrder,
   TabKey,
   TimetableSlot,
@@ -115,7 +116,7 @@ export default function App() {
   const [runExercise, setRunExercise] = useState<ExerciseItem | null>(null);
   const [gmailModalOpen, setGmailModalOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
-  const [brownNoiseCourse, setBrownNoiseCourse] = useState<string | null>(null);
+  const [activeHomework, setActiveHomework] = useState<HomeworkTask | null>(null);
   const [updateState, setUpdateState] = useState<UpdateState>({
     otaAvailable: false,
     otaChecking: false,
@@ -401,33 +402,57 @@ export default function App() {
     }));
   };
 
-  const handleToggleHomework = useCallback(
-    async (courseCode: string) => {
-      if (brownNoiseCourse === courseCode) {
-        await stopBrownNoise();
-        setBrownNoiseCourse(null);
-      } else {
-        await startBrownNoise();
-        setBrownNoiseCourse(courseCode);
-      }
-    },
-    [brownNoiseCourse]
-  );
-
-  const handleSaveHomework = useCallback(
+  const handleAddHomework = useCallback(
     (courseCode: string, note: string, endDate: string) => {
-      persistProfile((prev) => {
-        const nextMap = { ...(prev.homeworkByCourse ?? {}) };
-        if (!note) {
-          delete nextMap[courseCode];
-        } else {
-          nextMap[courseCode] = { note, endDate };
-        }
-        return { ...prev, homeworkByCourse: nextMap };
-      });
+      if (!note.trim()) return;
+      persistProfile((prev) => ({
+        ...prev,
+        homeworkList: [
+          {
+            id: `hw-${Date.now()}`,
+            courseCode: courseCode.trim().toUpperCase(),
+            note: note.trim(),
+            endDate: endDate.trim(),
+            completed: false,
+          },
+          ...(prev.homeworkList ?? []),
+        ],
+      }));
     },
     [persistProfile]
   );
+
+  const handleToggleHomeworkDone = useCallback(
+    (id: string) => {
+      persistProfile((prev) => ({
+        ...prev,
+        homeworkList: (prev.homeworkList ?? []).map((hw) =>
+          hw.id === id ? { ...hw, completed: !hw.completed } : hw
+        ),
+      }));
+    },
+    [persistProfile]
+  );
+
+  const handleDeleteHomework = useCallback(
+    (id: string) => {
+      persistProfile((prev) => ({
+        ...prev,
+        homeworkList: (prev.homeworkList ?? []).filter((hw) => hw.id !== id),
+      }));
+    },
+    [persistProfile]
+  );
+
+  const handleStartHomeworkMode = useCallback(async (task: HomeworkTask) => {
+    await startBrownNoise();
+    setActiveHomework(task);
+  }, []);
+
+  const handleStopHomeworkMode = useCallback(async () => {
+    await stopBrownNoise();
+    setActiveHomework(null);
+  }, []);
 
   const showOnboarding = !profile.onboarded || recalibrating;
 
@@ -473,9 +498,12 @@ export default function App() {
               {activeTab === 'TASKS' && (
                 <TasksScreen
                   profile={profile}
-                  brownNoiseCourse={brownNoiseCourse}
-                  onToggleHomework={handleToggleHomework}
-                  onSaveHomework={handleSaveHomework}
+                  activeHomework={activeHomework}
+                  onAddHomework={handleAddHomework}
+                  onToggleHomeworkDone={handleToggleHomeworkDone}
+                  onDeleteHomework={handleDeleteHomework}
+                  onStartHomeworkMode={handleStartHomeworkMode}
+                  onStopHomeworkMode={handleStopHomeworkMode}
                   onToggleExercise={handleToggleExercise}
                   onOpenDemo={(ex) => setDemoExercise(ex)}
                   onOpenRunTracker={(ex) => setRunExercise(ex)}
