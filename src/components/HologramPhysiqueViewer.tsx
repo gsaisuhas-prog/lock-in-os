@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
-import { GLView, ExpoWebGLRenderingContext } from 'expo-gl';
-import * as THREE from 'three';
 import Svg, {
   Circle,
   Defs,
   Ellipse,
+  Line,
   LinearGradient,
   Path,
   Polygon,
@@ -26,173 +25,182 @@ export const HologramPhysiqueViewer: React.FC<HologramPhysiqueViewerProps> = ({
   awakened = false,
   height = 190,
 }) => {
-  const [webglError, setWebglError] = useState(false);
-  const [svgAngle, setSvgAngle] = useState(0);
-  const rotYRef = useRef(0);
-  const rafRef = useRef<number | null>(null);
+  const [angleDeg, setAngleDeg] = useState(18);
+  const [scanPhase, setScanPhase] = useState(0);
+  const draggingRef = useRef(false);
 
   useEffect(() => {
-    return () => {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
+    let rafId: number;
+    const tick = () => {
+      setScanPhase((p) => (p + 0.025) % 1);
+      if (!draggingRef.current) {
+        setAngleDeg((a) => (a + 0.55) % 360);
       }
+      rafId = requestAnimationFrame(tick);
     };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        draggingRef.current = true;
+      },
       onPanResponderMove: (_, gesture) => {
-        rotYRef.current += gesture.dx * 0.015;
-        setSvgAngle((a) => (a + gesture.dx * 0.6) % 360);
+        setAngleDeg((a) => (a + gesture.dx * 0.45 + 360) % 360);
+      },
+      onPanResponderRelease: () => {
+        draggingRef.current = false;
+      },
+      onPanResponderTerminate: () => {
+        draggingRef.current = false;
       },
     })
   ).current;
 
   const scaleWidth =
     tier === 'HIGHER_BF_BROAD'
-      ? 1.24
+      ? 1.26
       : tier === 'SKINNY_FAT_RECOMP'
       ? 1.08
       : tier === 'ATHLETIC_BALANCED'
-      ? 1.02
-      : 0.9;
+      ? 1.0
+      : 0.88;
 
-  const onContextCreate = (gl: ExpoWebGLRenderingContext) => {
-    try {
-      const renderer = new THREE.WebGLRenderer({
-        canvas: {
-          width: gl.drawingBufferWidth,
-          height: gl.drawingBufferHeight,
-          style: {},
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          clientHeight: gl.drawingBufferHeight,
-        } as unknown as HTMLCanvasElement,
-        context: gl as unknown as WebGLRenderingContext,
-      });
-      renderer.setSize(gl.drawingBufferWidth, gl.drawingBufferHeight);
-      renderer.setClearColor(0x0a0a0c, 1);
-
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(
-        45,
-        gl.drawingBufferWidth / gl.drawingBufferHeight,
-        0.1,
-        100
-      );
-      camera.position.set(0, 0.2, 4.2);
-
-      const uniforms = {
-        uTime: { value: 0 },
-        uColor: {
-          value: new THREE.Color(awakened ? '#00E5FF' : '#007AFF'),
-        },
-      };
-
-      const mat = new THREE.ShaderMaterial({
-        uniforms,
-        transparent: true,
-        wireframe: false,
-        vertexShader: `
-          varying vec3 vNormal;
-          varying vec3 vPos;
-          void main() {
-            vNormal = normalize(normalMatrix * normal);
-            vPos = position;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: `
-          uniform float uTime;
-          uniform vec3 uColor;
-          varying vec3 vNormal;
-          varying vec3 vPos;
-          void main() {
-            float fresnel = pow(1.0 - abs(vNormal.z), 2.0);
-            float scan = 0.5 + 0.5 * sin(vPos.y * 28.0 - uTime * 4.0);
-            float alpha = clamp(fresnel * 0.85 + scan * 0.22, 0.15, 0.95);
-            gl_FragColor = vec4(uColor * (0.75 + scan * 0.45), alpha);
-          }
-        `,
-      });
-
-      const group = new THREE.Group();
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 18), mat);
-      head.position.y = 1.05;
-      group.add(head);
-
-      const torso = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.42 * scaleWidth, 0.32 * scaleWidth, 1.0, 18),
-        mat
-      );
-      torso.position.y = 0.28;
-      group.add(torso);
-
-      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.95, 12), mat);
-      legL.position.set(-0.2 * scaleWidth, -0.7, 0);
-      group.add(legL);
-
-      const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.95, 12), mat);
-      legR.position.set(0.2 * scaleWidth, -0.7, 0);
-      group.add(legR);
-
-      scene.add(group);
-
-      const animate = () => {
-        uniforms.uTime.value += 0.03;
-        group.rotation.y = rotYRef.current + uniforms.uTime.value * 0.35;
-        renderer.render(scene, camera);
-        gl.endFrameEXP();
-        rafRef.current = requestAnimationFrame(animate);
-      };
-      animate();
-    } catch {
-      setWebglError(true);
-    }
-  };
+  const accent = awakened ? COLORS.cyberCyan : COLORS.electricBlue;
+  const rad = (angleDeg * Math.PI) / 180;
+  // Perspective foreshortening as the hologram rotates around Y
+  const persp = 0.45 + 0.55 * Math.abs(Math.cos(rad));
+  const shoulderHalf = 28 * scaleWidth * persp;
+  const waistHalf =
+    (tier === 'HIGHER_BF_BROAD' ? 24 : tier === 'SKINNY_FAT_RECOMP' ? 21 : 17) *
+    persp;
+  const scanY = 20 + scanPhase * 140;
 
   return (
-    <View
-      style={[styles.holoWrap, { height }]}
-      {...panResponder.panHandlers}
-    >
-      {!webglError ? (
-        <GLView style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />
-      ) : (
-        <Svg width="100%" height="100%" viewBox="0 0 200 180">
-          <Ellipse
-            cx="100"
-            cy="158"
-            rx="56"
-            ry="10"
-            fill="none"
-            stroke={COLORS.cyberCyan}
-            strokeWidth="1.5"
-            opacity={0.6}
-          />
-          <Circle
-            cx="100"
-            cy="34"
-            r="14"
-            fill="rgba(0,229,255,0.16)"
-            stroke={COLORS.cyberCyan}
-            strokeWidth="2"
-          />
-          <Polygon
-            points={`${100 - 28 * scaleWidth},54 ${100 + 28 * scaleWidth},54 ${100 + 20 * scaleWidth},104 ${100 - 20 * scaleWidth},104`}
-            fill="rgba(0,122,255,0.2)"
-            stroke={COLORS.cyberCyan}
-            strokeWidth="2"
-          />
-          <Rect x="80" y="106" width="14" height="46" rx="6" fill="rgba(0,229,255,0.18)" stroke={COLORS.electricBlue} strokeWidth="1.5" />
-          <Rect x="106" y="106" width="14" height="46" rx="6" fill="rgba(0,229,255,0.18)" stroke={COLORS.electricBlue} strokeWidth="1.5" />
-        </Svg>
-      )}
+    <View style={[styles.holoWrap, { height }]} {...panResponder.panHandlers}>
+      <Svg width="100%" height="100%" viewBox="0 0 220 180">
+        <Defs>
+          <LinearGradient id="holoBodyGrad" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={accent} stopOpacity="0.45" />
+            <Stop offset="1" stopColor={COLORS.electricBlue} stopOpacity="0.12" />
+          </LinearGradient>
+        </Defs>
+
+        {/* Hologram emitter rings */}
+        <Ellipse
+          cx="110"
+          cy="158"
+          rx="62"
+          ry="11"
+          fill="none"
+          stroke={accent}
+          strokeWidth="1.4"
+          opacity={0.65}
+        />
+        <Ellipse
+          cx="110"
+          cy="158"
+          rx="38"
+          ry="6"
+          fill="none"
+          stroke={COLORS.cyberCyan}
+          strokeWidth="1"
+          opacity={0.4}
+        />
+
+        {/* Head */}
+        <Circle
+          cx="110"
+          cy="34"
+          r="13"
+          fill="url(#holoBodyGrad)"
+          stroke={accent}
+          strokeWidth="2"
+        />
+
+        {/* Torso with dynamic 3D rotation perspective */}
+        <Polygon
+          points={`${110 - shoulderHalf},54 ${110 + shoulderHalf},54 ${
+            110 + waistHalf
+          },102 ${110 - waistHalf},102`}
+          fill="url(#holoBodyGrad)"
+          stroke={accent}
+          strokeWidth="2"
+        />
+
+        {/* Center spine wireframe line */}
+        <Line
+          x1="110"
+          y1="48"
+          x2="110"
+          y2="102"
+          stroke={COLORS.cyberCyan}
+          strokeWidth="1.2"
+          strokeDasharray="3 3"
+          opacity={0.75}
+        />
+
+        {/* Arms */}
+        <Line
+          x1={110 - shoulderHalf - 2}
+          y1="57"
+          x2={110 - shoulderHalf - 10 * persp}
+          y2="100"
+          stroke={accent}
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+        <Line
+          x1={110 + shoulderHalf + 2}
+          y1="57"
+          x2={110 + shoulderHalf + 10 * persp}
+          y2="100"
+          stroke={accent}
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+
+        {/* Legs */}
+        <Rect
+          x={110 - waistHalf + 2}
+          y="104"
+          width={Math.max(8, 13 * persp)}
+          height="48"
+          rx="5"
+          fill="url(#holoBodyGrad)"
+          stroke={accent}
+          strokeWidth="1.6"
+        />
+        <Rect
+          x={110 + waistHalf - Math.max(8, 13 * persp) - 2}
+          y="104"
+          width={Math.max(8, 13 * persp)}
+          height="48"
+          rx="5"
+          fill="url(#holoBodyGrad)"
+          stroke={accent}
+          strokeWidth="1.6"
+        />
+
+        {/* Animated Fresnel scanline */}
+        <Line
+          x1="44"
+          y1={scanY}
+          x2="176"
+          y2={scanY}
+          stroke={COLORS.cyberCyan}
+          strokeWidth="1.5"
+          opacity={0.75}
+        />
+      </Svg>
+
       <View style={styles.holoOverlay}>
         <Text style={styles.holoBadge}>
-          HOLOGRAM // {tier.replace(/_/g, ' ')} {webglError ? `(${Math.round(svgAngle)}°)` : '// DRAG TO ROTATE'}
+          HOLOGRAM // {tier.replace(/_/g, ' ')} • {Math.round(angleDeg)}° // DRAG
         </Text>
       </View>
     </View>
